@@ -1,5 +1,9 @@
 import express from 'express';
 import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import searchRoutes from './routes/search.js';
 import artistRoutes from './routes/artist.js';
 import albumRoutes from './routes/album.js';
@@ -10,23 +14,39 @@ import importRoutes from './routes/import.js';
 import resolveRoutes from './routes/resolve.js';
 import lyricsRoutes from './routes/lyrics.js';
 import artRoutes from './routes/art.js';
+import cloudRoutes from './cloud/routes.js';
+import { sharePage } from './cloud/sharePage.js';
+import { initCloudStore } from './cloud/store.js';
 import { getClient } from './lib/youtube.js';
 import { initTrackStore, cacheStats, clearAudioCache, ensureTrack } from './lib/tracks.js';
 import { initLyricsCache } from './lib/lyrics.js';
-import path from 'node:path';
-import os from 'node:os';
 
 initTrackStore(process.env.CLOUDY_AUDIO_DIR ?? path.join(os.homedir(), '.cloudy', 'audio'));
 initLyricsCache(process.env.CLOUDY_LYRICS_DIR ?? path.join(os.homedir(), '.cloudy', 'lyrics'));
+initCloudStore(process.env.CLOUDY_DATA_DIR ?? path.join(os.homedir(), '.cloudy', 'cloud'));
 
-const PORT = Number(process.env.CLOUDY_API_PORT ?? 3456);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(here, '..');
+
+// `||` rather than `??`: a container that passes an empty PORT must still get
+// the default instead of binding to port 0.
+const requestedPort = Number(process.env.PORT || process.env.CLOUDY_API_PORT || 3456);
+const PORT = requestedPort > 0 ? requestedPort : 3456;
+// Loopback by default, so the desktop bundle exposes nothing. A container sets
+// HOST=0.0.0.0 and puts Caddy or a tunnel in front of it.
+const HOST = process.env.HOST || process.env.CLOUDY_HOST || '127.0.0.1';
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', true);
 app.use(cors());
-app.use(express.json({ limit: '256kb' }));
+app.use(express.json({ limit: '6mb' }));
 
-app.get('/health', async (_req, res) => {
+// One router, mounted twice: the desktop renderer calls the bare paths and the
+// browser build calls `/api/*`, so both hit exactly the same handlers.
+const api = express.Router();
+
+api.get('/health', async (_req, res) => {
   let catalog = 'pending';
   try {
     await getClient();
@@ -34,22 +54,23 @@ app.get('/health', async (_req, res) => {
   } catch (err) {
     catalog = `error: ${err.message}`;
   }
-  res.json({ ok: true, catalog, uptime: process.uptime() });
+  res.json({ ok: true, catalog, uptime: process.uptime(), hosted: Boolean(process.env.CLOUDY_HOSTED) });
 });
 
-app.use('/search', searchRoutes);
-app.use('/artist', artistRoutes);
-app.use('/album', albumRoutes);
-app.use('/track', trackRoutes);
-app.use('/stream', streamRoutes);
-app.use('/playlist', playlistRoutes);
-app.use('/import', importRoutes);
-app.use('/resolve', resolveRoutes);
-app.use('/lyrics', lyricsRoutes);
-app.use('/art', artRoutes);
+api.use('/search', searchRoutes);
+api.use('/artist', artistRoutes);
+api.use('/album', albumRoutes);
+api.use('/track', trackRoutes);
+api.use('/stream', streamRoutes);
+api.use('/playlist', playlistRoutes);
+api.use('/import', importRoutes);
+api.use('/resolve', resolveRoutes);
+api.use('/lyrics', lyricsRoutes);
+api.use('/art', artRoutes);
+api.use('/cloud', cloudRoutes);
 
-app.get('/cache/stats', async (_req, res) => res.json(await cacheStats()));
-app.post('/cache/clear', async (_req, res) => res.json(await clearAudioCache()));
+api.get('/cache/stats', async (_req, res) => res.json(await cacheStats()));
+api.post('/cache/clear', async (_req, res) => res.json(await clearAudioCache()));
 
 // Warm the audio store for tracks the user is likely to click next.
 let prefetchQueue = [];
@@ -71,12 +92,37 @@ function pumpPrefetch() {
   }
 }
 
-app.post('/prefetch', (req, res) => {
+api.post('/prefetch', (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((id) => typeof id === 'string').slice(0, 12) : [];
   for (const id of ids) if (!prefetched.has(id) && !prefetchQueue.includes(id)) prefetchQueue.push(id);
   pumpPrefetch();
   res.json({ queued: prefetchQueue.length, running: prefetchRunning });
 });
+
+app.use('/', api);
+app.use('/api', api);
+// A share link works before the interface loads, so it is a server page.
+app.get('/s/:id', sharePage);
+
+// The built interface, when there is one. The desktop app has its own copy of
+// the renderer, but a hosted instance serves it from the same origin as the API
+// so `/api` needs no proxy at all.
+const distDir = path.join(rootDir, 'dist');
+const indexPath = path.join(distDir, 'index.html');
+if (fs.existsSync(indexPath)) {
+  const indexHtml = fs.readFileSync(indexPath, 'utf8');
+  app.use(express.static(distDir, { index: 'index.html', maxAge: '1h' }));
+  app.use((req, res, next) => {
+    const isAsset = /\.[a-z0-9]+$/i.test(req.path);
+    if (req.method !== 'GET' || req.path.startsWith('/api/') || isAsset || !req.accepts('html')) {
+      next();
+      return;
+    }
+    // The renderer uses hash routing, so this only catches someone opening a
+    // real path like /library by hand.
+    res.type('html').setHeader('Cache-Control', 'no-cache').send(indexHtml);
+  });
+}
 
 app.use((req, res) => res.status(404).json({ error: `No route for ${req.method} ${req.path}` }));
 
@@ -86,8 +132,9 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err?.message ?? 'Internal error' });
 });
 
-app.listen(PORT, '127.0.0.1', () => {
-  console.log(`[cloudy-api] listening on http://127.0.0.1:${PORT}`);
+app.listen(PORT, HOST, () => {
+  console.log(`[cloudy-api] listening on http://${HOST}:${PORT}`);
+  if (fs.existsSync(path.join(distDir, 'index.html'))) console.log('[cloudy-api] serving the interface from dist/');
   getClient()
     .then(() => console.log('[cloudy-api] music catalog session ready'))
     .catch((err) => console.error('[cloudy-api] catalog session failed:', err.message));

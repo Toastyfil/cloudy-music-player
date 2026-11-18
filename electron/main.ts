@@ -429,6 +429,7 @@ function registerIpc() {
   ipcMain.handle('presence:update', (_e, payload) => presence.update(payload));
   ipcMain.handle('presence:clear', () => presence.clear());
   ipcMain.handle('presence:enabled', (_e, value) => presence.setEnabled(Boolean(value)));
+  ipcMain.handle('presence:status', () => presence.status());
 
   ipcMain.handle('shell:openExternal', (_e, url) => shell.openExternal(url));
   ipcMain.handle('app:open-data-folder', () => shell.openPath(app.getPath('userData')));
@@ -492,6 +493,18 @@ if (!gotLock) {
     mainWindow?.show();
     mainWindow?.focus();
   });
+
+  // A packaged build can carry the Discord application id in
+  // <userData>/discord.json ({"clientId":"..."}) so presence needs no
+  // environment patching on an installed copy.
+  try {
+    const stored = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'discord.json'), 'utf8'));
+    if (!process.env.CLOUDY_DISCORD_CLIENT_ID && typeof stored?.clientId === 'string') {
+      process.env.CLOUDY_DISCORD_CLIENT_ID = stored.clientId;
+    }
+  } catch {
+    /* no optional config, presence stays unconfigured */
+  }
 
   app.whenReady().then(async () => {
     // A shortcut or pinned icon can still point at the build from before an

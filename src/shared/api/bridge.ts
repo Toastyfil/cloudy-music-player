@@ -11,6 +11,7 @@ import type {
   LibraryTrack,
   Track,
 } from './contracts';
+import { queueCloudPush } from '@/shared/cloud/sync';
 
 /** What the minimized mini player shows and can ask the main window to do. */
 export type MiniState = {
@@ -88,6 +89,7 @@ export interface Bridge {
     update(payload: unknown): Promise<{ ok: boolean; reason?: string }>;
     clear(): Promise<{ ok: boolean }>;
     setEnabled(value: boolean): Promise<{ ok: boolean; enabled?: boolean }>;
+    status(): Promise<{ configured: boolean; connected: boolean; enabled: boolean; reason: string }>;
   };
   shell: { openExternal(url: string): Promise<unknown> };
   app: {
@@ -155,6 +157,8 @@ function read<T>(key: string, fallback: T): T {
 function write(key: string, value: unknown) {
   try {
     localStorage.setItem(LS_PREFIX + key, JSON.stringify(value));
+    // A hosted build mirrors every local write into the signed-in account.
+    queueCloudPush(key);
   } catch {
     /* storage can be full or blocked */
   }
@@ -385,6 +389,7 @@ const browserBridge: Bridge = {
     update: async () => ({ ok: false, reason: 'browser' }),
     clear: async () => ({ ok: true }),
     setEnabled: async (value: boolean) => ({ ok: true, enabled: value }),
+    status: async () => ({ configured: false, connected: false, enabled: false, reason: 'browser' }),
   },
   shell: {
     openExternal: async (url: string) => {

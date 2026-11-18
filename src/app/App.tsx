@@ -45,6 +45,7 @@ export function App() {
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
   const noHandCursor = useSettingsStore((s) => s.noHandCursor);
   const uiScale = useSettingsStore((s) => s.uiScale);
+  const fontScale = useSettingsStore((s) => s.fontScale);
   const cornerRadius = useSettingsStore((s) => s.cornerRadius);
   const customBackground = useSettingsStore((s) => s.customBackground);
   const backgroundBlur = useSettingsStore((s) => s.backgroundBlur);
@@ -77,6 +78,7 @@ export function App() {
       reduceMotion,
       noHandCursor,
       uiScale,
+      fontScale,
       cornerRadius,
       rowSize,
       trackNumbers: showTrackNumbers,
@@ -96,6 +98,7 @@ export function App() {
     reduceMotion,
     noHandCursor,
     uiScale,
+    fontScale,
     cornerRadius,
     rowSize,
     showTrackNumbers,
@@ -154,6 +157,8 @@ export function App() {
   const accentSaturation = useSettingsStore((s) => s.accentSaturation);
   const accentLightness = useSettingsStore((s) => s.accentLightness);
   const themeId = useSettingsStore((s) => s.themeId);
+  const themeBrightness = useSettingsStore((s) => s.themeBrightness);
+  const monochromeBrightness = useSettingsStore((s) => s.monochromeBrightness);
   useEffect(() => {
     if (!customAccentEnabled) {
       setAccentOverride(null);
@@ -250,8 +255,19 @@ export function App() {
     };
   }, [navigate]);
 
+  // Riff's brightness controls: 50% is the palette exactly as designed, lower
+  // dims it, higher lifts it. Mono's slider only applies on the mono palette
+  // and stacks with the theme one.
+  const brightnessFactor = (value: number) => 0.65 + (value / 100) * 0.7;
+  const brightnessFilter =
+    themeBrightness === 50 && !(themeId === 'mono' && monochromeBrightness !== 50)
+      ? undefined
+      : `brightness(${(
+          brightnessFactor(themeBrightness) * (themeId === 'mono' ? brightnessFactor(monochromeBrightness) : 1)
+        ).toFixed(3)})`;
+
   return (
-    <div className="relative flex h-full flex-col overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-hidden" style={{ filter: brightnessFilter }}>
       {/* Riff-style backdrop: an accent mesh, your own image, or both. It sits
           under every panel so translucent surfaces pick up its colour. */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">

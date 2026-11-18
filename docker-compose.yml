@@ -1,0 +1,45 @@
+# One command on the server:
+#
+#   CLOUDY_DOMAIN=music.example.com docker compose up -d --build
+#
+# Caddy gets the certificate, Cloudy keeps the audio cache and cloud accounts in
+# the named volume, and nothing listens on the public interface except 80/443.
+services:
+  cloudy:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Leave empty for an open sign-up, or set a code to make the instance
+      # invite-only. This is the only thing standing between a stranger and
+      # your yt-dlp, so set it on anything public.
+      CLOUDY_INVITE_CODE: ${CLOUDY_INVITE_CODE:-}
+    volumes:
+      - cloudy-data:/data
+    expose:
+      - '3456'
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3456/health']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - cloudy
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      CLOUDY_DOMAIN: ${CLOUDY_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  cloudy-data:
+  caddy-data:
+  caddy-config:

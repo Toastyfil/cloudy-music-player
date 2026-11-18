@@ -7,6 +7,7 @@ export type InterfaceSettings = {
   reduceMotion: boolean;
   noHandCursor: boolean;
   uiScale: number;
+  fontScale: number;
   cornerRadius: number;
   rowSize: number;
   trackNumbers: boolean;
@@ -44,6 +45,7 @@ export function applyInterfaceSettings(settings: InterfaceSettings) {
   root.style.setProperty('--btn-primary-bg', settings.highlightButtons ? 'var(--accent)' : 'var(--surface)');
   root.style.setProperty('--btn-primary-text', settings.highlightButtons ? '#000' : 'var(--text)');
   root.style.setProperty('--ui-scale', String(settings.uiScale));
+  root.style.setProperty('--font-scale', String(settings.fontScale / 100));
   root.style.setProperty('--radius-card', `${settings.cornerRadius}px`);
   root.style.setProperty('--radius-xl2', `${settings.cornerRadius + 6}px`);
   root.style.setProperty('--row-h', `${settings.rowSize}px`);

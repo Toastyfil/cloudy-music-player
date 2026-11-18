@@ -33,7 +33,6 @@
     "@fontsource-variable/inter": "^5.2.5",
     "better-sqlite3": "^12.6.0",
     "clsx": "^2.1.1",
-    "discord-rpc": "^4.0.1",
     "framer-motion": "^12.23.12",
     "lucide-react": "^0.468.0",
     "react": "^19.1.1",
@@ -72,7 +71,6 @@
       "server/**/*",
       "server/node_modules/**/*",
       "node_modules/better-sqlite3/**/*",
-      "node_modules/discord-rpc/**/*",
       "!**/*.map"
     ],
     "extraMetadata": {

@@ -45,6 +45,7 @@ import { LOCALES } from '@/shared/config/locales';
 import { useT } from '@/shared/lib/i18n';
 import { useUpdatesStore } from '@/features/updates/store/updatesStore';
 import { cn } from '@/shared/lib/cn';
+import { CloudPanel } from '@/features/cloud/ui/CloudPanel';
 
 /** English names, so typing "japanese" or "german" finds the native label. */
 const ENGLISH_NAMES = (() => {
@@ -129,6 +130,48 @@ const TABS: {
   { id: 'cache', label: 'Storage', icon: Wifi },
   { id: 'about', label: 'About', icon: Info },
 ];
+
+/**
+ * Presence is the one setting whose effect is invisible inside the app, so the
+ * row says plainly whether Discord accepted it and why not when it did not.
+ */
+function DiscordStatus({ enabled }: { enabled: boolean }) {
+  const [status, setStatus] = useState<{ configured: boolean; connected: boolean; reason: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const read = () => {
+      void bridge()
+        .presence.status()
+        .then((next) => alive && setStatus(next))
+        .catch(() => undefined);
+    };
+    read();
+    const timer = setInterval(read, 15_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [enabled]);
+
+  if (!enabled || !status || !isElectron) return null;
+
+  if (!status.configured) {
+    return <span className="text-[11.5px] text-amber-400/90">Add CLOUDY_DISCORD_CLIENT_ID</span>;
+  }
+  if (status.connected) {
+    return (
+      <span className="flex items-center gap-1.5 text-[11.5px] text-emerald-400/90">
+        <span className="size-1.5 rounded-full bg-emerald-400" /> Connected
+      </span>
+    );
+  }
+  return (
+    <span className="text-[11.5px] text-muted">
+      {status.reason === 'discord-not-running' ? 'Discord is not running' : 'Not connected'}
+    </span>
+  );
+}
 
 function Row({
   title,
@@ -403,7 +446,9 @@ export function SettingsDialog() {
                     ))}
                   </div>
 
-                  <h3 className="mb-3 text-[15px] font-semibold">Backup</h3>
+                  <CloudPanel />
+
+                  <h3 className="mb-3 mt-6 text-[15px] font-semibold">Backup</h3>
                   <Row
                     title="Export library (.json)"
                     description="Playlists, their tracks and your favorites in one file you can keep anywhere."
@@ -771,6 +816,57 @@ export function SettingsDialog() {
                       label="Visualizer in Now Playing"
                     />
                   </Row>
+                  <Row
+                    title="Visualizer in full karaoke mode"
+                    description="Show a spectrum on the fullscreen lyrics screen while a track has no lyrics."
+                  >
+                    <Toggle
+                      value={settings.karaokeVisualizer}
+                      onChange={settings.setKaraokeVisualizer}
+                      label="Visualizer in full karaoke mode"
+                    />
+                  </Row>
+                  <Row title="Visualizer with lyrics" description="Keep that spectrum at the bottom even when the track has lyrics.">
+                    <Toggle
+                      value={settings.karaokeVisualizerWithLyrics}
+                      onChange={settings.setKaraokeVisualizerWithLyrics}
+                      label="Visualizer with lyrics"
+                    />
+                  </Row>
+                  <Row title="Visualizer opacity" description="How strongly the karaoke spectrum shows over the artwork wash.">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={10}
+                        max={100}
+                        step={1}
+                        value={settings.karaokeVisualizerOpacity}
+                        onChange={(event) => settings.setKaraokeVisualizerOpacity(Number(event.target.value))}
+                        aria-label="Visualizer opacity"
+                        className="cloudy-range w-40 cursor-pointer"
+                      />
+                      <span className="w-10 text-right text-[11px] tabular-nums text-muted">
+                        {settings.karaokeVisualizerOpacity}%
+                      </span>
+                    </div>
+                  </Row>
+                  <Row title="Karaoke background blur" description="Blur of the artwork wash behind the fullscreen lyrics.">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={0}
+                        max={120}
+                        step={2}
+                        value={settings.karaokeBackgroundBlur}
+                        onChange={(event) => settings.setKaraokeBackgroundBlur(Number(event.target.value))}
+                        aria-label="Karaoke background blur"
+                        className="cloudy-range w-40 cursor-pointer"
+                      />
+                      <span className="w-10 text-right text-[11px] tabular-nums text-muted">
+                        {settings.karaokeBackgroundBlur}px
+                      </span>
+                    </div>
+                  </Row>
                   <Row title="Visualizer style" description="Separate rounded bars, or one continuous wave.">
                     <div className="flex gap-1 rounded-full border border-line bg-surface p-0.5">
                       {([
@@ -894,6 +990,21 @@ export function SettingsDialog() {
                     description="Replace spring and slide animations with short fades, like Riff's motion switch."
                   >
                     <Toggle value={settings.reduceMotion} onChange={settings.setReduceMotion} label="Reduce motion" />
+                  </Row>
+                  <Row title="Font scale" description="Text size on its own, 80% to 130%. Layout and spacing stay where they are.">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={80}
+                        max={130}
+                        step={5}
+                        value={settings.fontScale}
+                        onChange={(event) => settings.setFontScale(Number(event.target.value))}
+                        aria-label="Font scale"
+                        className="cloudy-range w-40 cursor-pointer"
+                      />
+                      <span className="w-10 text-right text-[11px] tabular-nums text-muted">{settings.fontScale}%</span>
+                    </div>
                   </Row>
                   <Row title="UI scale" description="Zoom the whole interface from 90% to 115%.">
                     <div className="flex gap-1 rounded-full border border-line bg-surface p-0.5">
@@ -1216,6 +1327,38 @@ export function SettingsDialog() {
                       label="Highlight buttons"
                     />
                   </Row>
+                  <Row title="Theme brightness" description="Brightness of the whole palette. 50% is the theme as designed.">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={settings.themeBrightness}
+                        onChange={(event) => settings.setThemeBrightness(Number(event.target.value))}
+                        aria-label="Theme brightness"
+                        className="cloudy-range w-40 cursor-pointer"
+                      />
+                      <span className="w-10 text-right text-[11px] tabular-nums text-muted">{settings.themeBrightness}%</span>
+                    </div>
+                  </Row>
+                  <Row title="Monochrome brightness" description="Extra brightness while the Mono palette is active; it stacks with the one above.">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={settings.monochromeBrightness}
+                        onChange={(event) => settings.setMonochromeBrightness(Number(event.target.value))}
+                        aria-label="Monochrome brightness"
+                        className="cloudy-range w-40 cursor-pointer"
+                      />
+                      <span className="w-10 text-right text-[11px] tabular-nums text-muted">
+                        {settings.monochromeBrightness}%
+                      </span>
+                    </div>
+                  </Row>
                   <Row title="Mesh gradient brightness" description="Opacity of the coloured mesh behind the app.">
                     <div className="flex items-center gap-3">
                       <input
@@ -1304,6 +1447,35 @@ export function SettingsDialog() {
                       {settings.customBackground ? (
                         <button
                           onClick={() => settings.setCustomBackground('')}
+                          className="rounded-full px-2.5 py-1 text-[12px] text-muted transition-colors hover:text-text"
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  </Row>
+                  <Row
+                    title="Custom banner media"
+                    description="A separate picture for the Now Playing banner, on top of the cover."
+                  >
+                    <div className="flex items-center gap-2">
+                      <label className="cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-[12px] text-text transition-colors hover:border-white/20">
+                        Choose file
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          aria-label="Choose banner media"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void fileToBackground(file, 1400, 0.82).then(settings.setCustomBanner).catch(() => undefined);
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {settings.customBanner ? (
+                        <button
+                          onClick={() => settings.setCustomBanner('')}
                           className="rounded-full px-2.5 py-1 text-[12px] text-muted transition-colors hover:text-text"
                         >
                           Remove
@@ -1608,7 +1780,10 @@ export function SettingsDialog() {
                     </div>
                   </Row>
                   <Row title="Discord Rich Presence" description="Show what you're listening to on your Discord profile.">
-                    <Toggle value={settings.discordEnabled} onChange={settings.setDiscord} label="Discord presence" />
+                    <div className="flex items-center gap-3">
+                      <DiscordStatus enabled={settings.discordEnabled} />
+                      <Toggle value={settings.discordEnabled} onChange={settings.setDiscord} label="Discord presence" />
+                    </div>
                   </Row>
                   <Row title="Offline caching" description="Save audio locally after it plays, so it works without a connection.">
                     <Toggle value={settings.cacheEnabled} onChange={settings.setCacheEnabled} label="Offline caching" />

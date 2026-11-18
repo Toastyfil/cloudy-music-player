@@ -1,0 +1,16 @@
+node_modules
+server/node_modules
+dist
+dist-electron
+release
+artifacts
+video
+screens
+.cloud-attachments
+.git
+.github
+*.log
+.env
+.env.*
+*.pfx
+*.b64

@@ -188,6 +188,8 @@ interface SettingsState {
   noHandCursor: boolean;
   /** Interface zoom, 0.9 – 1.15. */
   uiScale: number;
+  /** 80 – 130, text size relative to the layout. */
+  fontScale: number;
   /** Card and panel corner radius in px. */
   cornerRadius: number;
   /** Closing the window quits instead of hiding to the tray. */
@@ -198,6 +200,8 @@ interface SettingsState {
   avatar: string;
   /** Custom app background as a compressed data URL, or ''. */
   customBackground: string;
+  /** A separate picture for the Now Playing banner, apart from the app background. */
+  customBanner: string;
   /** Blur applied to the custom background, in px. */
   backgroundBlur: number;
   /** Custom background opacity, 0 – 100. */
@@ -276,6 +280,10 @@ interface SettingsState {
   tintBackground: boolean;
   /** 0 – 100, opacity of the accent mesh. */
   meshBrightness: number;
+  /** 0 – 100, brightness of the theme; 50 is the palette as designed. */
+  themeBrightness: number;
+  /** 0 – 100, extra brightness while the Mono palette is active. */
+  monochromeBrightness: number;
   /** Banner animation period in seconds, 12 – 48. */
   bannerAnimationSpeed: number;
   /** 20 – 100, how far the banner fades towards the bottom. */
@@ -302,6 +310,14 @@ interface SettingsState {
   showNowPlayingVisualizer: boolean;
   /** Visualizer beside the controls, or stretched behind the whole bar. */
   playbarVisualizerPosition: 'compact' | 'behind';
+  /** Spectrum in the fullscreen karaoke view while a track has no lyrics. */
+  karaokeVisualizer: boolean;
+  /** Keep that spectrum visible under the lyrics as well. */
+  karaokeVisualizerWithLyrics: boolean;
+  /** 10 – 100, opacity of the karaoke spectrum. */
+  karaokeVisualizerOpacity: number;
+  /** 0 – 120, blur of the artwork wash behind fullscreen lyrics. */
+  karaokeBackgroundBlur: number;
   /** 20 – 100, opacity of surface panels. */
   interfaceOpacity: number;
   /** Bars or a single waving line. */
@@ -357,11 +373,13 @@ interface SettingsState {
   setReduceMotion: (on: boolean) => void;
   setNoHandCursor: (on: boolean) => void;
   setUiScale: (value: number) => void;
+  setFontScale: (value: number) => void;
   setCornerRadius: (value: number) => void;
   setQuitOnClose: (on: boolean) => void;
   setDisplayName: (name: string) => void;
   setAvatar: (dataUrl: string) => void;
   setCustomBackground: (dataUrl: string) => void;
+  setCustomBanner: (dataUrl: string) => void;
   setBackgroundBlur: (value: number) => void;
   setBackgroundOpacity: (value: number) => void;
   setMeshGradient: (on: boolean) => void;
@@ -404,6 +422,8 @@ interface SettingsState {
   setAccentIntensity: (value: number) => void;
   setTintBackground: (on: boolean) => void;
   setMeshBrightness: (value: number) => void;
+  setThemeBrightness: (value: number) => void;
+  setMonochromeBrightness: (value: number) => void;
   setBannerAnimationSpeed: (value: number) => void;
   setBannerFade: (value: number) => void;
   setTopMomentIcon: (icon: 'heart' | 'honey' | 'star' | 'fire' | 'cloud') => void;
@@ -413,6 +433,10 @@ interface SettingsState {
   setTrackCardStyle: (style: 'default' | 'compact') => void;
   setShowNowPlayingVisualizer: (on: boolean) => void;
   setPlaybarVisualizerPosition: (position: 'compact' | 'behind') => void;
+  setKaraokeVisualizer: (on: boolean) => void;
+  setKaraokeVisualizerWithLyrics: (on: boolean) => void;
+  setKaraokeVisualizerOpacity: (value: number) => void;
+  setKaraokeBackgroundBlur: (value: number) => void;
   setInterfaceOpacity: (value: number) => void;
   setVisualizerStyle: (style: 'bars' | 'wave') => void;
   setShapedCover: (on: boolean) => void;
@@ -476,11 +500,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   reduceMotion: false,
   noHandCursor: false,
   uiScale: 1,
+  fontScale: 100,
   cornerRadius: 12,
   quitOnClose: false,
   displayName: '',
   avatar: '',
   customBackground: '',
+  customBanner: '',
   backgroundBlur: 12,
   backgroundOpacity: 100,
   meshGradient: true,
@@ -516,6 +542,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   accentIntensity: 0,
   tintBackground: false,
   meshBrightness: 50,
+  themeBrightness: 50,
+  monochromeBrightness: 50,
   bannerAnimationSpeed: 44,
   bannerFade: 100,
   topMomentIcon: 'heart',
@@ -525,6 +553,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   trackCardStyle: 'default',
   showNowPlayingVisualizer: false,
   playbarVisualizerPosition: 'compact',
+  karaokeVisualizer: false,
+  karaokeVisualizerWithLyrics: false,
+  karaokeVisualizerOpacity: 100,
+  karaokeBackgroundBlur: 110,
   interfaceOpacity: 100,
   visualizerStyle: 'bars',
   shapedCover: false,
@@ -580,12 +612,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       if (typeof stored.reduceMotion === 'boolean') next.reduceMotion = stored.reduceMotion;
       if (typeof stored.noHandCursor === 'boolean') next.noHandCursor = stored.noHandCursor;
       if (typeof stored.uiScale === 'number') next.uiScale = Math.max(0.9, Math.min(1.15, stored.uiScale));
+      if (typeof stored.fontScale === 'number')
+        next.fontScale = Math.max(80, Math.min(130, Math.round(stored.fontScale)));
       if (typeof stored.cornerRadius === 'number')
         next.cornerRadius = Math.max(0, Math.min(20, Math.round(stored.cornerRadius)));
       if (typeof stored.quitOnClose === 'boolean') next.quitOnClose = stored.quitOnClose;
       if (typeof stored.displayName === 'string') next.displayName = stored.displayName.slice(0, 40);
       if (typeof stored.avatar === 'string') next.avatar = stored.avatar;
       if (typeof stored.customBackground === 'string') next.customBackground = stored.customBackground;
+      if (typeof stored.customBanner === 'string') next.customBanner = stored.customBanner;
       if (typeof stored.backgroundBlur === 'number')
         next.backgroundBlur = Math.max(0, Math.min(40, Math.round(stored.backgroundBlur)));
       if (typeof stored.backgroundOpacity === 'number')
@@ -637,6 +672,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       if (typeof stored.tintBackground === 'boolean') next.tintBackground = stored.tintBackground;
       if (typeof stored.meshBrightness === 'number')
         next.meshBrightness = Math.max(0, Math.min(100, Math.round(stored.meshBrightness)));
+      if (typeof stored.themeBrightness === 'number')
+        next.themeBrightness = Math.max(0, Math.min(100, Math.round(stored.themeBrightness)));
+      if (typeof stored.monochromeBrightness === 'number')
+        next.monochromeBrightness = Math.max(0, Math.min(100, Math.round(stored.monochromeBrightness)));
+      if (typeof stored.karaokeVisualizer === 'boolean') next.karaokeVisualizer = stored.karaokeVisualizer;
+      if (typeof stored.karaokeVisualizerWithLyrics === 'boolean')
+        next.karaokeVisualizerWithLyrics = stored.karaokeVisualizerWithLyrics;
+      if (typeof stored.karaokeVisualizerOpacity === 'number')
+        next.karaokeVisualizerOpacity = Math.max(10, Math.min(100, Math.round(stored.karaokeVisualizerOpacity)));
+      if (typeof stored.karaokeBackgroundBlur === 'number')
+        next.karaokeBackgroundBlur = Math.max(0, Math.min(120, Math.round(stored.karaokeBackgroundBlur)));
       if (typeof stored.bannerAnimationSpeed === 'number')
         next.bannerAnimationSpeed = Math.max(12, Math.min(48, Math.round(stored.bannerAnimationSpeed)));
       if (typeof stored.bannerFade === 'number')
@@ -884,6 +930,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persistKey('avatar', dataUrl);
   },
 
+  setFontScale(value) {
+    const next = Math.max(80, Math.min(130, Math.round(value)));
+    set({ fontScale: next });
+    persistKey('fontScale', next);
+  },
+
   setCustomBackground(dataUrl) {
     set({ customBackground: dataUrl });
     persistKey('customBackground', dataUrl);
@@ -1026,6 +1078,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       accentIntensity: 0,
       tintBackground: false,
       meshBrightness: 50,
+      themeBrightness: 50,
+      monochromeBrightness: 50,
       bannerAnimationSpeed: 44,
       bannerFade: 100,
       topMomentIcon: 'heart' as const,
@@ -1035,6 +1089,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       trackCardStyle: 'default' as const,
       showNowPlayingVisualizer: false,
       playbarVisualizerPosition: 'compact' as const,
+      karaokeVisualizer: false,
+      karaokeVisualizerWithLyrics: false,
+      karaokeVisualizerOpacity: 100,
+      karaokeBackgroundBlur: 110,
       interfaceOpacity: 100,
       visualizerStyle: 'bars' as const,
       shapedCover: false,
@@ -1047,12 +1105,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       reduceMotion: false,
       noHandCursor: false,
       uiScale: 1,
+      fontScale: 100,
       cornerRadius: 12,
       autohideTimestamps: false,
       titleBarAutoHide: false,
       classicCards: false,
       customCss: '',
       customBackground: '',
+      customBanner: '',
       backgroundBlur: 12,
       backgroundOpacity: 100,
       meshGradient: true,
@@ -1151,6 +1211,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persistKey('showPlaybarVisualizer', on);
   },
 
+  setCustomBanner(dataUrl) {
+    set({ customBanner: dataUrl });
+    persistKey('customBanner', dataUrl);
+  },
+
   setPlaybarVisualizerOpacity(value) {
     const next = Math.max(5, Math.min(100, Math.round(value)));
     set({ playbarVisualizerOpacity: next });
@@ -1225,6 +1290,40 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setShowNowPlayingVisualizer(on) {
     set({ showNowPlayingVisualizer: on });
     persistKey('showNowPlayingVisualizer', on);
+  },
+
+  setThemeBrightness(value) {
+    const next = Math.max(0, Math.min(100, Math.round(value)));
+    set({ themeBrightness: next });
+    persistKey('themeBrightness', next);
+  },
+
+  setMonochromeBrightness(value) {
+    const next = Math.max(0, Math.min(100, Math.round(value)));
+    set({ monochromeBrightness: next });
+    persistKey('monochromeBrightness', next);
+  },
+
+  setKaraokeVisualizer(on) {
+    set({ karaokeVisualizer: on });
+    persistKey('karaokeVisualizer', on);
+  },
+
+  setKaraokeVisualizerWithLyrics(on) {
+    set({ karaokeVisualizerWithLyrics: on });
+    persistKey('karaokeVisualizerWithLyrics', on);
+  },
+
+  setKaraokeVisualizerOpacity(value) {
+    const next = Math.max(10, Math.min(100, Math.round(value)));
+    set({ karaokeVisualizerOpacity: next });
+    persistKey('karaokeVisualizerOpacity', next);
+  },
+
+  setKaraokeBackgroundBlur(value) {
+    const next = Math.max(0, Math.min(120, Math.round(value)));
+    set({ karaokeBackgroundBlur: next });
+    persistKey('karaokeBackgroundBlur', next);
   },
 
   setPlaybarVisualizerPosition(position) {

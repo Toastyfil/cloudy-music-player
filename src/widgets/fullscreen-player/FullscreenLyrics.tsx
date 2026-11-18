@@ -24,6 +24,7 @@ import { SeekBar } from '@/features/player/ui/SeekBar';
 import { VolumeControl } from '@/features/player/ui/VolumeControl';
 import { sourceLabel } from '@/shared/config/sources';
 import { useSettingsStore } from '@/features/settings/store/settingsStore';
+import { Visualizer } from '@/shared/ui/Visualizer';
 
 const DARK_ICON = 'text-white/65 hover:bg-white/10 hover:text-white';
 
@@ -52,6 +53,14 @@ export function FullscreenLyrics() {
   const cycleRepeat = usePlayerStore((s) => s.cycleRepeat);
   const toggleShuffle = usePlayerStore((s) => s.toggleShuffle);
   const load = useLyricsStore((s) => s.load);
+  const hasLyrics = useLyricsStore((s) => s.lines.length > 0);
+  const karaokeVisualizer = useSettingsStore((s) => s.karaokeVisualizer);
+  const karaokeVisualizerWithLyrics = useSettingsStore((s) => s.karaokeVisualizerWithLyrics);
+  const karaokeVisualizerOpacity = useSettingsStore((s) => s.karaokeVisualizerOpacity);
+  const karaokeBackgroundBlur = useSettingsStore((s) => s.karaokeBackgroundBlur);
+  // Riff splits these: a spectrum for instrumental tracks, and the option to
+  // keep it under the lyrics as well.
+  const showSpectrum = (karaokeVisualizer && !hasLyrics) || (karaokeVisualizerWithLyrics && hasLyrics);
 
   const favorite = useFavoritesStore((s) => Boolean(track && s.ids.includes(track.id)));
   const toggleFavorite = useFavoritesStore((s) => s.toggle);
@@ -86,7 +95,8 @@ export function FullscreenLyrics() {
                 src={track.thumbnail}
                 alt=""
                 aria-hidden
-                className="h-full w-full scale-150 object-cover opacity-70 blur-[110px] saturate-[1.6]"
+                className="h-full w-full scale-150 object-cover opacity-70"
+                style={{ filter: `blur(${karaokeBackgroundBlur}px) saturate(1.6)` }}
               />
             ) : null}
             <div className="absolute inset-0 bg-gradient-to-br from-black/55 via-black/40 to-black/80" />
@@ -250,6 +260,14 @@ export function FullscreenLyrics() {
 
               <div className="relative min-h-0">
                 <LyricsBody fullscreen onDark />
+                {showSpectrum ? (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center"
+                    style={{ opacity: karaokeVisualizerOpacity / 100 }}
+                  >
+                    <Visualizer playing={playing} bars={72} className="h-16 w-full max-w-[560px]" />
+                  </div>
+                ) : null}
               </div>
             </div>
           </div>

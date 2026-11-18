@@ -1,0 +1,11 @@
+# Automatic HTTPS for the Cloudy instance. Set CLOUDY_DOMAIN to a hostname that
+# points at this machine and Caddy provisions and renews the certificate.
+{$CLOUDY_DOMAIN:localhost} {
+	encode zstd gzip
+
+	# Audio is streamed with byte ranges, so leave the bodies alone and give
+	# the player a generous idle window for a paused tab.
+	reverse_proxy cloudy:3456 {
+		flush_interval -1
+	}
+}

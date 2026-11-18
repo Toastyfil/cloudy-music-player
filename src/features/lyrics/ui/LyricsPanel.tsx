@@ -501,6 +501,7 @@ export function LyricsPanel({ onClose, onFullscreen }: { onClose: () => void; on
   const track = usePlayerStore(selectCurrentTrack);
   const playing = usePlayerStore((s) => s.playing);
   const nowPlayingBanner = useSettingsStore((s) => s.nowPlayingBanner);
+  const customBanner = useSettingsStore((s) => s.customBanner);
   const titleAlign = useSettingsStore((s) => s.nowPlayingTitleAlign);
   const showNowPlayingVisualizer = useSettingsStore((s) => s.showNowPlayingVisualizer);
   const status = useLyricsStore((s) => s.status);
@@ -546,11 +547,11 @@ export function LyricsPanel({ onClose, onFullscreen }: { onClose: () => void; on
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className="relative z-20 flex w-[350px] shrink-0 flex-col border-l border-line bg-[color:var(--bg)]/85 backdrop-blur-[var(--panel-blur)]"
     >
-      {nowPlayingBanner && track?.thumbnail ? (
+      {nowPlayingBanner && (customBanner || track?.thumbnail) ? (
         <div className="pointer-events-none absolute inset-x-0 top-0 h-56 overflow-hidden">
           <div
             className="h-full w-full bg-cover bg-center opacity-30 blur-2xl"
-            style={{ backgroundImage: `url(${track.thumbnail})` }}
+            style={{ backgroundImage: `url(${customBanner || track?.thumbnail})` }}
           />
           <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[color:var(--bg)]" />
         </div>

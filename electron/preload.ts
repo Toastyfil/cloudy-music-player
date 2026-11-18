@@ -73,6 +73,7 @@ const api = {
     update: (payload: unknown) => ipcRenderer.invoke('presence:update', payload),
     clear: () => ipcRenderer.invoke('presence:clear'),
     setEnabled: (value: boolean) => ipcRenderer.invoke('presence:enabled', value),
+    status: () => ipcRenderer.invoke('presence:status'),
   },
   shell: {
     openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
