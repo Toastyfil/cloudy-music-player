@@ -150,7 +150,10 @@ jobs:
           ./bin/node -v
 
       - name: Build DMG
-        run: npm run app:build -- --target ${{ matrix.arch }}
+        # `bundle.targets` in tauri.conf.json is the Windows installer only, so
+        # macOS has to ask for its own bundles or `tauri build` just compiles the
+        # binary and produces no .app and no DMG to upload.
+        run: npm run app:build -- --target ${{ matrix.arch }} --bundles dmg
 
       - name: Verify the bundle
         shell: bash
