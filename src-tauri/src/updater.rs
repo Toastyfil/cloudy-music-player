@@ -298,7 +298,10 @@ pub fn install(app: &AppHandle, updater: &mut Updater) -> Value {
 
     #[cfg(windows)]
     {
-        let spawned = std::process::Command::new(&path).arg("/S").arg("--updated").spawn();
+        // Tauri's NSIS installer only relaunches the app for `/R` (see
+        // `.onInstSuccess`), so passing anything else leaves Cloudy quit after
+        // a silent update. `/R` makes the new build start again by itself.
+        let spawned = std::process::Command::new(&path).arg("/S").arg("/R").spawn();
         match spawned {
             Ok(_) => {
                 app.exit(0);
