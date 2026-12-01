@@ -4,7 +4,7 @@ What changed in each release of Cloudy, newest first. Every entry matches a git
 tag and a GitHub Release; the release pages are generated from the commits in
 between, so this file is the human summary of the same history.
 
-## Unreleased — Rust desktop shell
+## 1.4.5 — 1 December 2026
 
 ### Added
 
@@ -30,6 +30,18 @@ between, so this file is the human summary of the same history.
   folder, and keeps the same settings keys.
 - Build and packaging are `npm run app:dev` and `npm run app:build`; the release
   workflow builds with the Tauri bundler on all three platforms.
+
+### Fixed
+
+- **The macOS and Linux downloads can play.** Both installers now carry the Node
+  runtime the local service runs on, as the Windows installer already did, so a
+  fresh download plays a track without Node installed. The release workflow also
+  checks the runtime is inside each package and fails the build instead of
+  publishing one without it.
+- **Updates arrive again.** 1.4.4 was built and installed but never published, so
+  the updater compared it against 1.3.1 and always answered "up to date". 1.4.5 is
+  the first release since then, so an installed 1.4.4 now finds it, downloads it
+  and installs it in place.
 
 ## 1.3.1 — 17 November 2026
 

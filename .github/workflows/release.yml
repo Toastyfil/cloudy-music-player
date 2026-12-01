@@ -16,6 +16,11 @@ permissions:
 #   Linux    src-tauri/target/release/bundle/{appimage,deb}/*
 env:
   CARGO_TERM_COLOR: always
+  # Every installer carries its own Node runtime for the local service, because
+  # the shell spawns `resources/bin/node` (`node_binary` in backend.rs) and never
+  # borrows the Node installed on the user's machine. One version everywhere, so
+  # the three platforms cannot drift apart.
+  NODE_VERSION: "22.14.0"
 
 jobs:
   windows:
@@ -51,10 +56,11 @@ jobs:
           curl -L --fail --silent --show-error \
             https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe \
             -o bin/yt-dlp.exe
+          node_zip="node-v${NODE_VERSION}-win-x64"
           curl -L --fail --silent --show-error \
-            https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip \
+            "https://nodejs.org/dist/v${NODE_VERSION}/${node_zip}.zip" \
             -o node.zip
-          unzip -o -j node.zip node-v22.14.0-win-x64/node.exe -d bin
+          unzip -o -j node.zip "${node_zip}/node.exe" -d bin
           rm node.zip
           ./bin/yt-dlp.exe --version
           ./bin/node.exe -v
@@ -119,6 +125,7 @@ jobs:
         run: npm ci --prefix server
 
       - name: Bundle the service runtime
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p bin
@@ -126,10 +133,41 @@ jobs:
             https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos \
             -o bin/yt-dlp
           chmod +x bin/yt-dlp
+          # The service is a Node program, so the DMG has to carry the runtime:
+          # a Node that happens to be installed on this runner is not shipped.
+          case "${{ matrix.arch }}" in
+            x86_64-*) node_arch=x64 ;;
+            *) node_arch=arm64 ;;
+          esac
+          node_dir="node-v${NODE_VERSION}-darwin-${node_arch}"
+          curl -L --fail --silent --show-error \
+            "https://nodejs.org/dist/v${NODE_VERSION}/${node_dir}.tar.gz" \
+            -o node.tar.gz
+          tar -xzf node.tar.gz -C bin --strip-components=2 "${node_dir}/bin/node"
+          rm node.tar.gz
+          chmod +x bin/node
           ./bin/yt-dlp --version
+          ./bin/node -v
 
       - name: Build DMG
         run: npm run app:build -- --target ${{ matrix.arch }}
+
+      - name: Verify the bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="src-tauri/target/${{ matrix.arch }}/release/bundle/macos/Cloudy.app"
+          test -d "$app" || { echo "No .app bundle produced."; exit 1; }
+          res="$app/Contents/Resources"
+          # These resources ride along inside the DMG, so a missing service, node
+          # runtime or yt-dlp here means the download installs but cannot play.
+          test -f "$res/server/index.js" || { echo "The packaged app has no backend entrypoint."; exit 1; }
+          test -f "$res/server/node_modules/express/package.json" || {
+            echo "The packaged backend is missing its node_modules (express)."; exit 1; }
+          test -x "$res/bin/node" || { echo "The packaged app has no Node runtime for the service."; exit 1; }
+          test -x "$res/bin/yt-dlp" || { echo "The packaged app has no yt-dlp binary."; exit 1; }
+          "$res/bin/node" -v
+          ls -lh "src-tauri/target/${{ matrix.arch }}/release/bundle/dmg/"*.dmg
 
       - uses: actions/upload-artifact@v4
         with:
@@ -179,7 +217,17 @@ jobs:
             https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux \
             -o bin/yt-dlp
           chmod +x bin/yt-dlp
+          # Same reason as macOS: a fresh Linux desktop has no `node` on PATH, so
+          # the AppImage and deb must bring their own copy for the service.
+          node_dir="node-v${NODE_VERSION}-linux-x64"
+          curl -L --fail --silent --show-error \
+            "https://nodejs.org/dist/v${NODE_VERSION}/${node_dir}.tar.gz" \
+            -o node.tar.gz
+          tar -xzf node.tar.gz -C bin --strip-components=2 "${node_dir}/bin/node"
+          rm node.tar.gz
+          chmod +x bin/node
           ./bin/yt-dlp --version
+          ./bin/node -v
 
       - name: Build AppImage and deb
         run: npm run app:build -- --bundles appimage,deb
@@ -192,6 +240,9 @@ jobs:
           test -f src-tauri/target/release/server/index.js || { echo "no bundled backend"; exit 1; }
           test -f src-tauri/target/release/server/node_modules/express/package.json || {
             echo "the packaged backend is missing its node_modules (express)."; exit 1; }
+          test -x src-tauri/target/release/bin/node || {
+            echo "the packaged app has no Node runtime for the service."; exit 1; }
+          src-tauri/target/release/bin/node -v
           test -x src-tauri/target/release/bin/yt-dlp || { echo "no bundled yt-dlp"; exit 1; }
 
       - uses: actions/upload-artifact@v4

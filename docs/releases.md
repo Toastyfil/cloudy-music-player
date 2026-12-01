@@ -33,8 +33,8 @@ publish).
    | Linux AppImage and deb | `ubuntu-22.04` | `.AppImage` and `.deb` |
    | Linux launch test | `ubuntu-22.04`, `ubuntu-24.04` | logs and screenshots |
 
-   Each bundles the matching `yt-dlp` binary into `resources/bin`, so playback
-   works without a separate install. The Linux job deliberately builds on 22.04:
+   Each bundles the matching `yt-dlp` binary and a Node runtime (`bin/node`) into
+   `resources/bin`, so playback works without a separate install. The Linux job deliberately builds on 22.04:
    a newer runner would link the AppImage against a newer glibc and it would
    refuse to start on older distributions.
 
