@@ -31,13 +31,13 @@ It is deliberately small in scope. There is no feed, no "for you" page, no socia
 
 ---
 
-## What's new in 1.3
+## What's new in 1.4
 
-- **Mini player** — minimize Cloudy and it becomes a small always-on-top window: cover, title, transport, nothing else.
-- **Now Playing panel** — artwork, transport and lyrics together, with the buttons sitting under the cover.
-- **Drag anything into place** — reorder the sidebar rail, playlist rows and your own playlists by dragging.
-- **New settings layout** — You, Interface, Appearance, Banners, Tracks, Playback, Audio, Shortcuts, Advanced, Storage and About, with floating-panel blur on its own control.
-- **Cleaner lists everywhere** — tracks, preview rows and the player bar now share one row surface, so nothing drifts between pages.
+- **The desktop shell is Rust.** Electron is gone. `src-tauri/` is a Tauri 2 application that owns the window, tray, mini player, media keys, `cloudy://` links, the SQLite library, the audio cache, Discord presence and the updater. The window is the system webview, so Cloudy runs in roughly 45 MB instead of several hundred and the installer is 47 MB instead of 130 MB.
+- **Speed & pitch panel** — 0.8–1.35 presets, ruler sliders, ± steppers, a vinyl-style "link speed to pitch" switch and tuning that can stay per track.
+- **Vertical volume popover** — point at the speaker for a tall volume bar, instead of the inline slider.
+- **Taskbar transport** — previous, play/pause and next on the taskbar thumbnail again, with a tooltip that follows playback.
+- **Updates that arrive** — the updater compares against the newest published release and installs it in place, keeping the library and settings.
 
 The full list lives in [CHANGELOG.md](CHANGELOG.md), and every release page is written from the commits it contains.
 

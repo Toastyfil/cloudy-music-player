@@ -4,6 +4,18 @@ What changed in each release of Cloudy, newest first. Every entry matches a git
 tag and a GitHub Release; the release pages are generated from the commits in
 between, so this file is the human summary of the same history.
 
+## 1.4.6 — 1 December 2026
+
+### Fixed
+
+- **Cloudy reopens after an update.** A quiet update used to install the new
+  build and leave the app closed; the installer now starts it again when it
+  finishes.
+- **macOS downloads are back.** The bundle step asked only for the Windows
+  installer target, so `tauri build` on macOS produced no DMG at all. The DMG is
+  built and checked now, and the release page lists the file names it actually
+  uploaded.
+
 ## 1.4.5 — 1 December 2026
 
 ### Added
