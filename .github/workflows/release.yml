@@ -286,6 +286,17 @@ jobs:
       - name: Show installers
         run: ls -lh dist
 
+      - name: Collect the installers
+        run: |
+          set -euo pipefail
+          # Each artifact keeps the bundle layout it was uploaded with, so the
+          # Linux packages arrive under appimage/ and deb/ while the others are
+          # flat. Flatten them: the notes, the checksums and `gh release create`
+          # all work on one folder of files.
+          mkdir -p files
+          find dist -type f \( -name "*.exe" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.deb" \) -exec cp {} files/ \;
+          ls -lh files
+
       - name: Collect the changes since the last tag
         env:
           VERSION: ${{ github.ref_name }}
@@ -318,7 +329,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${VERSION#v}"
-          (cd dist && sha256sum ./* | sed 's| \*\./|  |') > sums.txt
+          (cd files && sha256sum ./* | sed 's| \*\./|  |') > sums.txt
           cat > release.md <<HEADER
           Cloudy plays music from five catalogs in one window — YouTube Music, SoundCloud, Deezer, Apple Music and Audius — merged into a single search, with no account and no ads. The desktop shell is native Rust (Tauri), so the window is the system webview rather than a bundled browser: same interface, a fraction of the memory.
 
@@ -330,10 +341,10 @@ jobs:
 
           | Platform | File |
           | --- | --- |
-          | Windows 10/11 (64-bit) | `Cloudy___VERSION__x64-setup.exe` |
-          | macOS 11+ (Apple Silicon) | `Cloudy___VERSION__aarch64.dmg` |
-          | macOS 11+ (Intel) | `Cloudy___VERSION__x64.dmg` |
-          | Linux 64-bit | `cloudy___VERSION__amd64.AppImage` or `.deb` |
+          | Windows 10/11 (64-bit) | `Cloudy___VERSION___x64-setup.exe` |
+          | macOS 11+ (Apple Silicon) | `Cloudy___VERSION___aarch64.dmg` |
+          | macOS 11+ (Intel) | `Cloudy___VERSION___x64.dmg` |
+          | Linux 64-bit | `Cloudy___VERSION___amd64.AppImage` or `.deb` |
 
           ### Installing
 
@@ -348,11 +359,11 @@ jobs:
           **Linux** — the AppImage runs anywhere without installing; the deb fits Debian, Ubuntu, Mint, Pop!_OS and anything else that uses apt:
 
           ```sh
-          chmod +x cloudy-__VERSION__-1.x86_64.AppImage
-          ./cloudy-__VERSION__-1.x86_64.AppImage
+          chmod +x Cloudy___VERSION___amd64.AppImage
+          ./Cloudy___VERSION___amd64.AppImage
 
           # or, as a system package with a menu entry:
-          sudo apt install ./cloudy___VERSION__amd64.deb
+          sudo apt install ./Cloudy___VERSION___amd64.deb
           ```
 
           ### Checksums (SHA-256)
@@ -372,7 +383,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          gh release create "$GITHUB_REF_NAME" files/* \
             --title "Cloudy $GITHUB_REF_NAME" \
             --notes-file release.md \
             --verify-tag
