@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cloudy — one box</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #050506; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #050506; }
+
+  #glowTop { position: absolute; left: -10%; top: -26%; width: 120%; height: 58%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.10), transparent 70%); }
+  #glowBottom { position: absolute; left: -16%; bottom: -34%; width: 132%; height: 54%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.055), transparent 72%); }
+  #vig { position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    background: radial-gradient(96% 78% at 50% 46%, rgba(0,0,0,0), rgba(0,0,0,.34)); }
+
+  #card { position: absolute; left: 240px; top: 52px; width: 1440px; height: 810px; z-index: 3; overflow: hidden;
+    border-radius: 16px; background: #0a0a0b;
+    box-shadow: 0 60px 130px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.10), 0 0 130px rgba(255,255,255,.045); }
+  #shot { position: absolute; inset: 0; background-repeat: no-repeat; background-position: 50% 0; background-size: 100% 100%;
+    filter: brightness(1.06) contrast(1.02); }
+  #card .edge { position: absolute; inset: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -70px 110px rgba(0,0,0,.30); }
+  #scrim { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: linear-gradient(to bottom, #050506 0%, rgba(5,5,6,.86) 8%, rgba(5,5,6,0) 26%); }
+
+  #copy { position: absolute; left: 240px; top: 896px; width: 1180px; z-index: 7; opacity: 0; }
+  #kicker { font-size: 14px; font-weight: 700; letter-spacing: .24em; color: rgba(255,255,255,.45); text-transform: uppercase; }
+  #title { margin-top: 12px; font-size: 52px; font-weight: 800; letter-spacing: -.036em; line-height: 1.05; }
+  #sub { margin-top: 13px; font-size: 23px; font-weight: 500; color: #9499a3; letter-spacing: -.012em; }
+
+  #brand { position: absolute; right: 240px; top: 894px; z-index: 7; display: flex; align-items: center; gap: 10px; opacity: 0; }
+  #brand svg { width: 30px; height: 30px; fill: rgba(255,255,255,.72); }
+  #brand b { font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: rgba(255,255,255,.72); }
+
+  #end { position: absolute; inset: 0; z-index: 7; opacity: 0; text-align: center; }
+  #end .mark { position: absolute; left: 50%; top: 268px; transform: translateX(-50%); width: 176px; height: 176px; fill: #fff;
+    filter: drop-shadow(0 0 46px rgba(255,255,255,.40)); }
+  #end .name { position: absolute; left: 0; right: 0; top: 452px; font-size: 150px; font-weight: 800; letter-spacing: -.05em; }
+  #end .pill { position: absolute; left: 50%; top: 646px; transform: translateX(-50%); padding: 18px 46px; border-radius: 999px;
+    border: 2px solid rgba(255,255,255,.9); font-size: 38px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+  #end .plats { position: absolute; left: 0; right: 0; top: 744px; font-size: 30px; color: #a9adb6; letter-spacing: -.01em; }
+  #end .tail { position: absolute; left: 0; right: 0; top: 826px; display: flex; flex-direction: column; gap: 12px;
+    font-size: 38px; font-weight: 700; letter-spacing: -.025em; }
+  #end .tail span { opacity: 0; }
+  #end .tail .acc { color: #ff4d17; }
+
+  #grain { position: absolute; inset: 0; z-index: 10; opacity: .05; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glowTop"></div>
+  <div id="glowBottom"></div>
+
+  <div id="card"><div id="shot"></div><div class="edge"></div><div id="scrim"></div></div>
+
+  <div id="copy"><div id="kicker"></div><div id="title"></div><div id="sub"></div></div>
+  <div id="brand">
+    <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <b>cloudy</b>
+  </div>
+
+  <section id="end">
+    <svg class="mark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="name">cloudy</div>
+    <div class="pill">github.com/Toastyfil</div>
+    <div class="plats">Windows · macOS · Linux</div>
+    <div class="tail">
+      <span id="t1">free. no viruses.</span>
+      <span id="t2">no telemetry.</span>
+      <span id="t3" class="acc">open source.</span>
+    </div>
+  </section>
+
+  <div id="vig"></div>
+  <div id="grain"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeOutQuint = (x) => 1 - Math.pow(1 - clamp(x), 5);
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const el = (id) => document.getElementById(id);
+const lerp = (a, b, x) => a + (b - a) * x;
+
+const K = ['search', 'playback', 'lyrics', 'queue', 'import', 'library'];
+const T = [
+  'Five catalogs. One box.',
+  'It plays the track, not a link.',
+  'Every line, in time.',
+  'Drag the order. Loop the rest.',
+  'Your playlist moves over in one paste.',
+  'A real library. On your machine.',
+];
+const S = [
+  'YouTube Music · SoundCloud · Deezer · Apple Music · Audius',
+  'Every hit matched to the audio Cloudy streams — ad-free, no account.',
+  'Karaoke timing worked out from the audio itself.',
+  'Gapless prefetch, shuffle, repeat, and a queue that stays put.',
+  'Spotify, Apple Music, YouTube Music, SoundCloud and Deezer links.',
+  'Favorites, playlists, play counts — local first, no telemetry.',
+];
+const CUTS = [0, 5.5, 10.0, 14.5, 19.0, 23.5, 27.5, 32.0];
+// Per scene: zoom from -> to, and the background anchor (x%, y%) from -> to.
+const CAM = [
+  { z0: 1.00, z1: 1.00, x0: 50, y0: 0, x1: 50, y1: 0 },
+  { z0: 1.00, z1: 1.48, x0: 50, y0: 100, x1: 50, y1: 100 },
+  { z0: 1.00, z1: 1.00, x0: 50, y0: 0, x1: 50, y1: 0 },
+  { z0: 1.00, z1: 1.00, x0: 50, y0: 0, x1: 50, y1: 0 },
+  { z0: 1.06, z1: 1.22, x0: 50, y0: 50, x1: 50, y1: 47 },
+  { z0: 1.00, z1: 1.00, x0: 50, y0: 0, x1: 50, y1: 0 },
+];
+const END = 6;
+
+let loaded = -1;
+window.setFrame = (index) => {
+  if (index === loaded) return Promise.resolve();
+  loaded = index;
+  const src = `pickK/f${String(index).padStart(4, '0')}.jpg`;
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => { el('shot').style.backgroundImage = `url(${image.src})`; resolve(); };
+    image.onerror = () => resolve();
+    image.src = src;
+  });
+};
+
+function sceneAt(t) {
+  for (let i = 0; i < CUTS.length - 1; i++) if (t >= CUTS[i] && t < CUTS[i + 1]) return i;
+  return END;
+}
+
+function seek(t) {
+  const s = sceneAt(t);
+  const start = CUTS[s];
+  const end = CUTS[s + 1] ?? 32;
+  const enter = easeOutQuint(seg(t, start, start + 0.42));
+  const leave = 1 - easeInOut(seg(t, end - 0.26, end));
+  const vis = Math.min(enter, leave);
+  const progress = clamp((t - start) / (end - start));
+  const isEnd = s === END;
+
+  const card = el('card');
+  const drift = s % 2 === 0 ? 1 : -1;
+  card.style.opacity = isEnd ? 0 : vis;
+  card.style.transform = `translate(${drift * (1 - enter) * 10}px, ${(1 - enter) * 26}px) scale(${0.992 + enter * 0.008})`;
+  if (!isEnd) {
+    el('shot').style.filter = 'brightness(1.06) contrast(1.02)';
+    const cam = CAM[s];
+    const e = easeInOut(progress);
+    const zoom = lerp(cam.z0, cam.z1, e);
+    el('shot').style.backgroundSize = `${(zoom * 100).toFixed(2)}% auto`;
+    el('shot').style.backgroundPosition = `${lerp(cam.x0, cam.x1, e).toFixed(2)}% ${lerp(cam.y0, cam.y1, e).toFixed(2)}%`;
+  }
+
+  const copy = el('copy');
+  copy.style.opacity = isEnd ? 0 : vis;
+  copy.style.transform = `translateY(${(1 - enter) * 16 - (1 - leave) * 8}px)`;
+  copy.style.filter = `blur(${(1 - enter) * 6}px)`;
+  if (!isEnd) {
+    el('kicker').textContent = K[s];
+    el('title').textContent = T[s];
+    el('sub').textContent = S[s];
+  }
+
+  const brand = el('brand');
+  brand.style.opacity = isEnd ? 0 : 0.9 * vis;
+  // The player-bar detail shot is cropped at the top; let it emerge from black.
+  el('scrim').style.opacity = s === 1 ? 1 : 0;
+
+  const endEl = el('end');
+  endEl.style.opacity = isEnd ? 1 : 0;
+  if (isEnd) {
+    const eIn = easeOutQuint(seg(t, 27.6, 28.24));
+    const mark = endEl.querySelector('.mark');
+    mark.style.opacity = eIn;
+    mark.style.transform = `translateX(-50%) scale(${lerp(0.9, 1, eIn)})`;
+    endEl.querySelector('.name').style.opacity = easeOut(seg(t, 27.75, 28.3));
+    endEl.querySelector('.pill').style.opacity = easeOut(seg(t, 27.95, 28.5));
+    endEl.querySelector('.plats').style.opacity = easeOut(seg(t, 28.1, 28.65));
+    ['t1', 't2', 't3'].forEach((id, i) => {
+      const e = easeOut(seg(t, 28.25 + i * 0.16, 28.75 + i * 0.16));
+      el(id).style.opacity = e;
+      el(id).style.transform = `translateY(${(1 - e) * 10}px)`;
+    });
+  }
+}
+
+window.DURATION = 32;
+window.seek = seek;
+seek(0);
+</script>
+</body>
+</html>

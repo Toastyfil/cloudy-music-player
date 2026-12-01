@@ -1,13 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import electron from 'vite-plugin-electron/simple';
 import { fileURLToPath, URL } from 'node:url';
-
-// Previewing the renderer in a plain browser (CLOUDY_NO_ELECTRON=1) skips the
-// Electron plugin entirely: there is no binary to launch, and a rebuild of the
-// main process would try to launch one anyway.
-const rendererOnly = Boolean(process.env.CLOUDY_NO_ELECTRON);
 
 /**
  * Font scale (Settings → Interface) multiplies typography only.
@@ -74,31 +68,6 @@ export default defineConfig({
     tailwindcss(),
     fontScaleBuild(),
     fontScaleDev(),
-    !rendererOnly &&
-      electron({
-        main: {
-          entry: 'electron/main.ts',
-          vite: {
-            build: {
-              outDir: 'dist-electron',
-              rollupOptions: {
-                external: ['better-sqlite3', 'discord-rpc', 'electron'],
-              },
-            },
-          },
-        },
-        preload: {
-          input: 'electron/preload.ts',
-          vite: {
-            build: {
-              outDir: 'dist-electron',
-              rollupOptions: {
-                output: { format: 'cjs', entryFileNames: 'preload.cjs' },
-              },
-            },
-          },
-        },
-      }),
   ],
   resolve: {
     alias: {
@@ -106,7 +75,8 @@ export default defineConfig({
     },
   },
   build: {
-    target: 'chrome130',
+    // The desktop window is WebView2, not a bundled Chromium build.
+    target: 'chrome110',
     sourcemap: false,
   },
   server: {

@@ -86,6 +86,8 @@ class AudioEngine {
   private eqGains: number[] = EQ_FREQUENCIES.map(() => 0);
   private preampDb = 0;
   private tempo = 1;
+  private pitch = 0;
+  private linkSpeedPitch = false;
   private preamp: GainNode | null = null;
   private filters: BiquadFilterNode[] = [];
   private dsp: DspSettings = { ...DEFAULT_DSP };
@@ -265,8 +267,7 @@ class AudioEngine {
       this.frequency = new Uint8Array(analyser.frequencyBinCount);
       this.applyEq();
       this.applyDsp();
-      this.element.preservesPitch = true;
-      this.element.playbackRate = this.tempo;
+      this.applyTuning();
     } catch {
       // Visuals degrade to the resting gradient if Web Audio is unavailable.
       this.ctx = null;
@@ -352,8 +353,35 @@ class AudioEngine {
   /** Speed without pitch shift — the element keeps the key and stretches time. */
   setTempo(rate: number) {
     this.tempo = Math.max(0.5, Math.min(2, Number(rate) || 1));
-    this.element.preservesPitch = true;
-    this.element.playbackRate = this.tempo;
+    this.applyTuning();
+  }
+
+  /**
+   * Speed and pitch are the same tape. There is no separate pitch shifter in
+   * the graph, so a pitch offset moves the rate with it (vinyl style) while a
+   * plain speed change keeps the key where it is.
+   */
+  setTuning(next: { speed?: number; pitch?: number; link?: boolean }) {
+    if (next.speed !== undefined) this.tempo = Math.max(0.5, Math.min(2, Number(next.speed) || 1));
+    if (next.pitch !== undefined) this.pitch = Math.max(-12, Math.min(12, Number(next.pitch) || 0));
+    if (next.link !== undefined) this.linkSpeedPitch = next.link;
+    this.applyTuning();
+  }
+
+  private applyTuning() {
+    // Linked, the key follows the speed itself; unlinked, the pitch slider is
+    // the only thing that moves it.
+    const offset = this.linkSpeedPitch ? 0 : this.pitch;
+    const rate = Math.max(0.25, Math.min(4, this.tempo * Math.pow(2, offset / 12)));
+    this.element.preservesPitch = !this.linkSpeedPitch && Math.abs(this.pitch) < 0.01;
+    // A new source resets playbackRate to defaultPlaybackRate, so "keep across
+    // tracks" has to write both to survive the next load.
+    this.element.defaultPlaybackRate = rate;
+    this.element.playbackRate = rate;
+  }
+
+  get tuning() {
+    return { speed: this.tempo, pitch: this.pitch, link: this.linkSpeedPitch };
   }
 
   get tempoRate() {

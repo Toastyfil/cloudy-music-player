@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cloudy — settings showcase</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #050506; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #050506; }
+  img { display: block; }
+
+  #glowTop { position: absolute; left: -22%; top: -2%; width: 144%; height: 40%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.12), transparent 72%); }
+  #glowBottom { position: absolute; left: -28%; bottom: -10%; width: 156%; height: 40%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.07), transparent 70%); }
+  #vig { position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    background: radial-gradient(94% 74% at 50% 44%, rgba(0,0,0,0), rgba(0,0,0,.42)); }
+
+  #headline { position: absolute; left: 62px; right: 62px; top: 268px; z-index: 7; text-align: center;
+    font-size: 78px; font-weight: 800; letter-spacing: -0.038em; line-height: 1.05;
+    text-shadow: 0 6px 40px rgba(0,0,0,.92); }
+
+  #card { position: absolute; left: 40px; top: 620px; width: 1000px; height: 760px; z-index: 3; opacity: 0; overflow: hidden;
+    border-radius: 26px; background: #0a0a0b;
+    box-shadow: 0 70px 150px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.12), 0 0 160px rgba(255,255,255,.05); }
+  #shot { position: absolute; inset: 0; background-repeat: no-repeat; background-position: 50% 52%; background-size: 160% auto;
+    filter: brightness(1.42) contrast(1.04); }
+  #card .edge { position: absolute; inset: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -90px 120px rgba(0,0,0,.4); }
+
+  #end { position: absolute; inset: 0; z-index: 7; opacity: 0; text-align: center; }
+  #end .mark { position: absolute; left: 50%; top: 552px; transform: translateX(-50%); width: 168px; height: 168px; fill: #fff;
+    filter: drop-shadow(0 0 44px rgba(255,255,255,.42)); }
+  #end .name { position: absolute; left: 0; right: 0; top: 746px; font-size: 118px; font-weight: 800; letter-spacing: -0.05em; }
+  #end .pill { position: absolute; left: 50%; top: 920px; transform: translateX(-50%); padding: 18px 46px; border-radius: 999px;
+    border: 2px solid rgba(255,255,255,.9); font-size: 38px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+  #end .plats { position: absolute; left: 0; right: 0; top: 1054px; font-size: 32px; color: #a9adb6; letter-spacing: -0.01em; }
+  #end .tail { position: absolute; left: 0; right: 0; top: 1162px; display: flex; flex-direction: column; gap: 14px;
+    font-size: 38px; font-weight: 700; letter-spacing: -0.025em; }
+  #end .tail span { opacity: 0; }
+  #end .tail .acc { color: #ff4d17; }
+
+  #profile { position: absolute; left: 56px; top: 148px; z-index: 9; display: flex; align-items: center; gap: 14px;
+    text-shadow: 0 2px 14px rgba(0,0,0,.9); }
+  #profile .logo { width: 56px; height: 56px; border-radius: 15px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }
+  #profile .logo img { width: 100%; height: 100%; }
+  #profile .who { display: flex; flex-direction: column; line-height: 1.08; }
+  #profile .who b { font-size: 29px; font-weight: 700; letter-spacing: -0.02em; }
+  #profile .who i { font-style: normal; font-size: 22px; color: #c9ced7; }
+  #mark { position: absolute; right: 60px; bottom: 372px; z-index: 9; display: flex; align-items: center; gap: 12px;
+    text-shadow: 0 2px 14px rgba(0,0,0,.9); }
+  #mark svg { width: 44px; height: 44px; fill: #fff; }
+  #mark .who { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+  #mark .who b { font-size: 27px; font-weight: 700; }
+  #mark .who i { font-style: normal; font-size: 20px; color: #c9ced7; }
+
+  #grain { position: absolute; inset: 0; z-index: 10; opacity: .05; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glowTop"></div>
+  <div id="glowBottom"></div>
+
+  <div id="card"><div id="shot"></div><div class="edge"></div></div>
+  <div id="headline"></div>
+
+  <section id="end">
+    <svg class="mark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="name">cloudy</div>
+    <div class="pill">github.com/Toastyfil</div>
+    <div class="plats">Windows · macOS · Linux</div>
+    <div class="tail">
+      <span id="t1">free. no viruses.</span>
+      <span id="t2">no telemetry.</span>
+      <span id="t3" class="acc">open source.</span>
+    </div>
+  </section>
+
+  <div id="profile">
+    <div class="logo"><img src="icon.png" alt="" /></div>
+    <div class="who"><b>Cloudy</b><i>@cloudy</i></div>
+  </div>
+  <div id="mark">
+    <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="who"><b>Cloudy</b><i>@cloudy</i></div>
+  </div>
+
+  <div id="vig"></div>
+  <div id="grain"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeOutQuint = (x) => 1 - Math.pow(1 - clamp(x), 5);
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const el = (id) => document.getElementById(id);
+
+const H = [
+  'Layout, your way.',
+  'EQ, output, tempo.',
+  'Motion and lyrics, tuned.',
+  'Discord presence, your call.',
+  'Rebind any key.',
+  '',
+];
+const CUTS = [0, 4.0, 8.0, 12.0, 16.0, 20.0, 24.5333];
+
+let loaded = -1;
+window.setFrame = (index) => {
+  if (index === loaded) return Promise.resolve();
+  loaded = index;
+  const src = `pickJ/f${String(index).padStart(4, '0')}.jpg`;
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => { el('shot').style.backgroundImage = `url(${image.src})`; resolve(); };
+    image.onerror = () => resolve();
+    image.src = src;
+  });
+};
+
+function sceneAt(t) {
+  for (let i = 0; i < CUTS.length - 1; i++) if (t >= CUTS[i] && t < CUTS[i + 1]) return i;
+  return 5;
+}
+
+function seek(t) {
+  const s = sceneAt(t);
+  const start = CUTS[s];
+  const end = CUTS[s + 1] ?? 24.5333;
+  const enter = easeOutQuint(seg(t, start, start + 0.4));
+  const leave = 1 - easeInOut(seg(t, end - 0.24, end));
+  const vis = Math.min(enter, leave);
+
+  const head = el('headline');
+  head.textContent = H[s] || '';
+  head.style.opacity = s === 5 ? 0 : vis;
+  head.style.transform = `translateY(${(1 - enter) * 16 - (1 - leave) * 12}px)`;
+  head.style.filter = `blur(${(1 - enter) * 5}px)`;
+
+  const card = el('card');
+  card.style.opacity = s === 5 ? 0 : vis;
+  card.style.transform = `translateY(${(1 - enter) * 22}px) scale(${0.985 + enter * 0.015})`;
+
+  el('end').style.opacity = s === 5 ? 1 : 0;
+  if (s === 5) {
+    const eIn = easeOutQuint(seg(t, 20.05, 20.7));
+    const mark = el('end').querySelector('.mark');
+    mark.style.opacity = eIn;
+    mark.style.transform = `translateX(-50%) scale(${0.9 + eIn * 0.1})`;
+    el('end').querySelector('.name').style.opacity = easeOut(seg(t, 20.2, 20.75));
+    el('end').querySelector('.pill').style.opacity = easeOut(seg(t, 20.4, 20.95));
+    el('end').querySelector('.plats').style.opacity = easeOut(seg(t, 20.55, 21.1));
+    ['t1', 't2', 't3'].forEach((id, i) => {
+      const e = easeOut(seg(t, 20.7 + i * 0.14, 21.2 + i * 0.14));
+      el(id).style.opacity = e;
+      el(id).style.transform = `translateY(${(1 - e) * 10}px)`;
+    });
+  }
+
+  const chrome = s === 5 ? 0 : 1;
+  el('profile').style.opacity = chrome;
+  el('mark').style.opacity = chrome;
+}
+
+window.DURATION = 24.5333;
+window.seek = seek;
+seek(0);
+</script>
+</body>
+</html>

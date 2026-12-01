@@ -19,6 +19,7 @@ import { usePlayerStore, selectCurrentTrack } from '@/features/player/store/play
 import { resolveApi } from '@/shared/api/client';
 import { SeekBar } from '@/features/player/ui/SeekBar';
 import { VolumeControl } from '@/features/player/ui/VolumeControl';
+import { SpeedPitchButton } from '@/features/player/ui/SpeedPitchPanel';
 import { useUiStore } from '@/features/navigation/store/uiStore';
 import { useSettingsStore } from '@/features/settings/store/settingsStore';
 import { useFavoritesStore } from '@/features/favorites/store/favoritesStore';
@@ -214,6 +215,7 @@ export const PlayerBar = memo(function PlayerBar() {
         >
           <CloudQueue size={17} active={queueOpen} />
         </IconButton>
+        <SpeedPitchButton />
         <VolumeControl />
       </div>
     </footer>

@@ -1,4 +1,5 @@
 // The account and sync API.
+import { apiOrigin } from '@/shared/api/client';
 //
 // The desktop app talks to its bundled service on loopback; a hosted instance
 // serves the same routes on its own origin, so a browser build uses `/api/cloud`
@@ -19,7 +20,9 @@ const USER_KEY = 'cloudy:cloud:user';
 
 function base(): string {
   if (typeof window === 'undefined') return 'http://127.0.0.1:3456/cloud';
-  return window.cloudy ? 'http://127.0.0.1:3456/cloud' : '/api/cloud';
+  // Same origin the catalog client resolved at boot, so a port change needs no
+  // second location.
+  return window.cloudy ? `${apiOrigin()}/cloud` : '/api/cloud';
 }
 
 export class CloudError extends Error {

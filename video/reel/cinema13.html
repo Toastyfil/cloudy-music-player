@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cloudy — one of one (motion)</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 576px; overflow: hidden; background: #050506; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1024px; height: 576px; overflow: hidden; background: #050506; }
+  img { display: block; }
+
+  #glow { position: absolute; left: 50%; top: 52%; width: 1180px; height: 740px; transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, rgba(255,255,255,.085), rgba(255,255,255,.02) 58%, transparent 74%); }
+  #vignette { position: absolute; inset: 0; z-index: 9; pointer-events: none;
+    background: radial-gradient(94% 80% at 50% 50%, rgba(0,0,0,0) 44%, rgba(0,0,0,.5)); }
+  #grain { position: absolute; inset: 0; z-index: 10; opacity: .05; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  #caption { position: absolute; left: 0; right: 0; top: 26px; z-index: 8; text-align: center; padding: 0 40px;
+    font-size: 36px; font-weight: 800; letter-spacing: -.032em; line-height: 1.14;
+    text-shadow: 0 4px 26px rgba(0,0,0,.92); }
+  #caption .w { color: #fff; }
+  #caption .g { color: #8d929c; }
+
+  /* logos */
+  #logos { position: absolute; inset: 0; z-index: 7; }
+  .tile { position: absolute; left: 0; top: 0; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 22px;
+    display: grid; place-items: center; will-change: transform, opacity;
+    box-shadow: 0 16px 34px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.18); }
+  .tile svg { width: 52%; height: 52%; fill: #fff; }
+  .tile .aura { position: absolute; inset: -34px; border-radius: 50%; filter: blur(22px); opacity: .5; z-index: -1; }
+  #appLabel { position: absolute; left: 0; right: 0; top: 352px; text-align: center; font-size: 21px;
+    font-weight: 600; color: #b6bbc4; letter-spacing: -.01em; }
+
+  #cloudTile { position: absolute; left: 512px; top: 300px; width: 96px; height: 96px; margin: -48px 0 0 -48px; z-index: 7;
+    border-radius: 28px; background: #101013; display: grid; place-items: center; opacity: 0;
+    box-shadow: 0 26px 60px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.18), 0 0 70px rgba(255,255,255,.22); }
+  #cloudTile svg { width: 54%; height: 54%; fill: #fff; }
+
+  /* sting */
+  #sting { position: absolute; inset: 0; z-index: 7; opacity: 0; }
+  #sting .ring { position: absolute; left: 50%; top: 43%; width: 372px; height: 372px; margin: -186px 0 0 -186px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.34);
+    background: radial-gradient(closest-side, rgba(255,255,255,.16), rgba(140,146,158,.10) 46%, rgba(5,5,6,0) 72%);
+    box-shadow: 0 0 120px rgba(255,255,255,.14); }
+  #sting .rays { position: absolute; left: 50%; top: 43%; width: 470px; height: 470px; margin: -235px 0 0 -235px; border-radius: 50%; opacity: .5;
+    background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.10) 0deg 1deg, transparent 1deg 6deg);
+    mask-image: radial-gradient(closest-side, rgba(0,0,0,.85), transparent 74%); }
+  #sting .mark { position: absolute; left: 50%; top: 43%; width: 104px; height: 104px; margin: -52px 0 0 -52px; fill: #fff;
+    filter: drop-shadow(0 0 24px rgba(255,255,255,.65)); }
+  #sting .word { position: absolute; left: 0; right: 0; top: 462px; text-align: center; font-size: 26px;
+    font-weight: 800; letter-spacing: -.03em; color: #d7dbe2; }
+  #flash { position: absolute; inset: 0; z-index: 9; pointer-events: none; opacity: 0; background: #fff; }
+  #pulse { position: absolute; left: 512px; top: 300px; width: 96px; height: 96px; margin: -48px 0 0 -48px; z-index: 6;
+    border-radius: 50%; border: 1px solid rgba(255,255,255,.45); opacity: 0; }
+
+  /* footage card */
+  #frame { position: absolute; left: 50%; top: 340px; transform: translate(-50%, -50%); width: 900px; height: 506px; z-index: 5;
+    border-radius: 14px; overflow: hidden; opacity: 0; background: #0a0a0b;
+    box-shadow: 0 44px 96px rgba(0,0,0,.86), 0 0 0 1px rgba(255,255,255,.11), 0 0 90px rgba(255,255,255,.05); }
+  #footImg { width: 100%; height: 100%; object-fit: cover; filter: brightness(1.24) contrast(1.06); }
+  #frame .edge { position: absolute; inset: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
+
+  /* full bleed footage */
+  #full { position: absolute; inset: 0; z-index: 4; opacity: 0; overflow: hidden; }
+  #fullImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(1.06) contrast(1.03); }
+  #fullScrim { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(5,5,6,.86), rgba(5,5,6,.25) 26%, rgba(5,5,6,0) 46%, rgba(5,5,6,.55)); }
+  #fullLabel { position: absolute; left: 44px; bottom: 40px; z-index: 8; font-size: 46px; font-weight: 800; letter-spacing: -.035em;
+    text-shadow: 0 4px 26px rgba(0,0,0,.9); opacity: 0; }
+
+  /* photo */
+  #photo { position: absolute; inset: 0; z-index: 4; opacity: 0; }
+  #photo img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.02) brightness(.9); }
+  #photo .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.4), rgba(0,0,0,.1) 38%, rgba(0,0,0,.78)); }
+  #playerPill { position: absolute; left: 50%; top: 84px; transform: translateX(-50%); width: 452px; height: 64px;
+    display: flex; align-items: center; gap: 11px; padding: 0 13px 0 8px; border-radius: 15px;
+    background: rgba(10,10,12,.8); backdrop-filter: blur(14px);
+    box-shadow: 0 22px 50px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.15), inset 0 1px 0 rgba(255,255,255,.08); }
+  #playerPill .cov { width: 46px; height: 46px; border-radius: 9px; overflow: hidden; flex: none; }
+  #playerPill .cov img { width: 100%; height: 100%; object-fit: cover; }
+  #playerPill .txt { display: flex; flex-direction: column; line-height: 1.15; flex: 1; min-width: 0; }
+  #playerPill .txt b { font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+  #playerPill .txt span { font-size: 11px; color: #8d929c; }
+  #playerPill .ctr { display: flex; align-items: center; gap: 9px; flex: none; }
+  #playerPill .ctr svg { width: 14px; height: 14px; fill: rgba(255,255,255,.9); }
+  #playerPill .bar { position: absolute; left: 13px; right: 13px; bottom: 7px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.16); }
+  #playerPill .bar i { display: block; height: 100%; border-radius: 2px; background: #fff; }
+  #photoCap { position: absolute; left: 0; right: 0; bottom: 52px; z-index: 8; text-align: center;
+    font-size: 34px; font-weight: 800; letter-spacing: -.03em; text-shadow: 0 4px 26px rgba(0,0,0,.95); }
+
+  /* free */
+  #free { position: absolute; left: 88px; top: 200px; z-index: 8; opacity: 0; }
+  #free div { font-size: 50px; font-weight: 800; letter-spacing: -.035em; line-height: 1.3; transition: none; }
+  #free .dim { color: #34373d; }
+
+  /* end */
+  #end { position: absolute; inset: 0; z-index: 8; opacity: 0; text-align: center; }
+  #end .mark { position: absolute; left: 50%; top: 116px; transform: translateX(-50%); width: 90px; height: 90px; fill: #fff;
+    filter: drop-shadow(0 0 28px rgba(255,255,255,.42)); }
+  #end .name { position: absolute; left: 0; right: 0; top: 212px; font-size: 72px; font-weight: 800; letter-spacing: -.05em; }
+  #end .pill { position: absolute; left: 50%; top: 314px; transform: translateX(-50%); padding: 9px 24px; border-radius: 999px;
+    border: 1.5px solid rgba(255,255,255,.85); font-size: 21px; font-weight: 700; white-space: nowrap; }
+  #end .plats { position: absolute; left: 0; right: 0; top: 362px; font-size: 17px; color: #a9adb6; }
+  #end .tail { position: absolute; left: 0; right: 0; top: 402px; font-size: 19px; font-weight: 700; color: #d3d7de; opacity: 0; }
+  #end .tail .acc { color: #ff4d17; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+
+  <div id="photo">
+    <img src="../ref8/overlay.jpg" alt="" />
+    <div class="shade"></div>
+    <div id="playerPill">
+      <div class="cov"><img src="ref8-cover.png" alt="" /></div>
+      <div class="txt"><b>Midnight City</b><span>M83 · Hurry Up, We're Dreaming</span></div>
+      <div class="ctr">
+        <svg viewBox="0 0 24 24"><path d="M7 6h2.2v12H7zM19 6v12L9.8 12z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M8 5.5v13L19 12z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M14.8 6H17v12h-2.2zM5 6v12l9.2-6z"/></svg>
+      </div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div id="photoCap"><span class="g">Minimize it.</span> <span class="w">It stays.</span></div>
+  </div>
+
+  <div id="full">
+    <img id="fullImg" src="" alt="" />
+    <div id="fullScrim"></div>
+  </div>
+
+  <div id="frame"><img id="footImg" src="" alt="" /><div class="edge"></div></div>
+
+  <div id="logos"></div>
+  <div id="appLabel"></div>
+  <div id="cloudTile">
+    <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+  </div>
+
+  <div id="sting">
+    <div class="rays"></div>
+    <div class="ring"></div>
+    <svg class="mark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="word">All your music.</div>
+  </div>
+
+  <div id="caption"></div>
+  <div id="fullLabel"></div>
+
+  <div id="free">
+    <div id="f1">Free.</div>
+    <div id="f2">No ads.</div>
+    <div id="f3">No subscriptions.</div>
+  </div>
+
+  <section id="end">
+    <svg class="mark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="name">cloudy</div>
+    <div class="pill">github.com/Toastyfil</div>
+    <div class="plats">Windows · macOS · Linux</div>
+    <div class="tail">free. no telemetry. <span class="acc">open source.</span></div>
+  </section>
+
+  <div id="pulse"></div>
+  <div id="flash"></div>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+</div>
+
+<script src="pickM-logos.js"></script>
+<script src="pickM/frames.js"></script>
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeOutQuint = (x) => 1 - Math.pow(1 - clamp(x), 5);
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, x) => a + (b - a) * x;
+const el = (id) => document.getElementById(id);
+
+const tiles = window.LOGOS.map((logo) => {
+  const node = document.createElement('div');
+  node.className = 'tile';
+  node.style.background = logo.color;
+  node.innerHTML = `<div class="aura" style="background:${logo.color}"></div><svg viewBox="${logo.viewBox}">${logo.paths.map((d) => `<path fill-rule="evenodd" d="${d}"/>`).join('')}</svg>`;
+  el('logos').appendChild(node);
+  return node;
+});
+const LOGO_NAMES = window.LOGOS.map((l) => l.name);
+
+const APPEAR = [0.16, 0.88, 1.60, 2.32, 3.04];
+const rowPos = (i) => ({ x: 512 + (i - 2) * 104, y: 292 });
+const ringPos = (i, r = 152) => {
+  const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+  return { x: 512 + Math.cos(a) * r, y: 300 + Math.sin(a) * (r * 0.72) };
+};
+
+const CAP = {
+  intro: '<span class="g">Why do you have</span> <span class="w">5</span> <span class="g">music apps?</span>',
+  merge: '<span class="g">What if they were</span> <span class="w">one?</span>',
+  allOne: '<span class="w">All of them.</span> <span class="g">One app.</span>',
+  search: '<span class="g">One search.</span> <span class="w">Five catalogs.</span>',
+  oneList: '<span class="g">Every result.</span> <span class="w">One list.</span>',
+  lyrics: '<span class="g">Lyrics.</span> <span class="w">In perfect time.</span>',
+  tempo: '<span class="g">Reverb + drive.</span> <span class="w">Built in.</span>',
+  eq: '<span class="w">Tune every song.</span>',
+  library: '<span class="g">Your library</span> <span class="w">comes with you.</span>',
+  best: '<span class="g">And the</span> <span class="w">best part?</span>',
+  all: '<span class="w">All of them.</span>',
+};
+
+const WINDOWS = {
+  lyricsFull: [11.10, 12.60],
+  settingsFull: [12.60, 16.20],
+  bestFull: [21.50, 23.50],
+  montage: [28.00, 33.00],
+};
+const isFullScene = (t) =>
+  (t >= WINDOWS.lyricsFull[0] && t < WINDOWS.lyricsFull[1]) ||
+  (t >= WINDOWS.settingsFull[0] && t < WINDOWS.settingsFull[1]) ||
+  (t >= WINDOWS.bestFull[0] && t < WINDOWS.bestFull[1]) ||
+  (t >= WINDOWS.montage[0] && t < WINDOWS.montage[1]);
+
+const MONTAGE_LABELS = [[28.0, 'Search.'], [29.0, 'Lyrics.'], [30.0, 'EQ.'], [31.0, 'Library.'], [32.0, 'Yours.']];
+
+let lastFoot = '';
+let lastFull = '';
+window.setFrame = (index) => {
+  const src = window.FRAMES[index];
+  if (!src) return Promise.resolve();
+  const full = isFullScene(index / 30);
+  const img = full ? el('fullImg') : el('footImg');
+  if (full ? lastFull === src : lastFoot === src) return Promise.resolve();
+  if (full) lastFull = src; else lastFoot = src;
+  return new Promise((resolve) => {
+    const loader = new Image();
+    loader.onload = () => { img.src = loader.src; resolve(); };
+    loader.onerror = () => resolve();
+    loader.src = src;
+  });
+};
+
+function captionFor(t) {
+  if (t < 3.70) return CAP.intro;
+  if (t < 5.00) return CAP.merge;
+  if (t < 6.00) return CAP.allOne;
+  if (t < 7.20) return '';
+  if (t < 9.20) return CAP.search;
+  if (t < 11.10) return CAP.oneList;
+  if (t < 12.60) return CAP.lyrics;
+  if (t < 14.50) return CAP.tempo;
+  if (t < 16.20) return CAP.eq;
+  if (t < 19.50) return CAP.library;
+  if (t < 21.50) return '';
+  if (t < 23.50) return CAP.best;
+  if (t >= 33.00 && t < 34.05) return CAP.all;
+  return '';
+}
+
+function seek(t) {
+  const capEl = el('caption');
+  const html = captionFor(t);
+  if (capEl.dataset.h !== html) { capEl.innerHTML = html; capEl.dataset.h = html; }
+
+  // ---------- logos ----------
+  const introOn = t < 6.06;
+  el('logos').style.opacity = introOn ? 1 : 0;
+  const toCenter = easeInOut(seg(t, 3.86, 4.62));
+  const ringOut = t >= 33 && t < 34.2;
+  if (ringOut) {
+    el('logos').style.opacity = Math.min(easeOut(seg(t, 33.0, 33.34)), 1 - seg(t, 33.92, 34.18));
+  }
+  tiles.forEach((node, i) => {
+    const appear = easeOutQuint(seg(t, APPEAR[i], APPEAR[i] + 0.36));
+    const row = rowPos(i);
+    let x = row.x;
+    let y = row.y;
+    let scale = 0.72 + 0.28 * appear;
+    let opacity = appear;
+    if (ringOut) {
+      const p = ringPos(i, 150);
+      const e = easeOut(seg(t, 33.0, 33.5));
+      x = lerp(512, p.x, e); y = lerp(300, p.y, e); scale = lerp(0.5, 1, e); opacity = 1;
+    } else {
+      const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+      const clusterX = 512 + Math.cos(a) * 38;
+      const clusterY = 300 + Math.sin(a) * 32;
+      x = lerp(x, clusterX, toCenter);
+      y = lerp(y, clusterY, toCenter);
+      scale = lerp(scale, 0.56, toCenter);
+      opacity = appear * (1 - 0.12 * toCenter);
+    }
+    node.style.opacity = opacity;
+    node.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+  });
+
+  // app label under the newest tile
+  const active = APPEAR.reduce((acc, at, i) => (t >= at ? i : acc), -1);
+  const label = el('appLabel');
+  if (active >= 0 && t < 3.74) {
+    label.textContent = LOGO_NAMES[active];
+    label.style.opacity = easeOut(seg(t, APPEAR[active] + 0.12, APPEAR[active] + 0.42));
+    label.style.transform = `translateX(${rowPos(active).x - 512}px)`;
+  } else {
+    label.style.opacity = 0;
+  }
+
+  // ---------- cloudy tile ----------
+  const tile = el('cloudTile');
+  const tileIn = easeOutQuint(seg(t, 4.62, 5.10)) * (1 - easeInOut(seg(t, 5.72, 6.04)));
+  tile.style.opacity = tileIn;
+  const pulse = 1 + 0.06 * Math.sin(clamp(seg(t, 5.1, 6.0)) * Math.PI);
+  tile.style.transform = `scale(${lerp(0.8, 1, tileIn) * pulse})`;
+
+  // white hand-off flash + expanding ring
+  const flash = easeOut(seg(t, 4.58, 4.72)) * (1 - easeOut(seg(t, 4.72, 5.05)));
+  el('flash').style.opacity = flash * 0.55;
+  const ringT = seg(t, 4.62, 5.4);
+  const ring = el('pulse');
+  ring.style.opacity = (1 - ringT) * 0.5;
+  ring.style.transform = `scale(${lerp(0.8, 4.2, easeOut(ringT))})`;
+
+  // ---------- sting ----------
+  const stingOn = seg(t, 6.04, 6.4) * (1 - easeInOut(seg(t, 7.06, 7.24)));
+  el('sting').style.opacity = stingOn;
+  if (stingOn > 0) {
+    el('sting').querySelector('.rays').style.transform = `rotate(${(t - 6) * 14}deg)`;
+    const k = easeOutQuint(seg(t, 6.05, 6.9));
+    el('sting').querySelector('.ring').style.transform = `scale(${lerp(0.9, 1, k)})`;
+    el('sting').querySelector('.mark').style.transform = `scale(${lerp(0.7, 1, k)})`;
+    el('sting').querySelector('.word').style.opacity = easeOut(seg(t, 6.35, 6.85));
+  }
+
+  // ---------- footage card ----------
+  const frame = el('frame');
+  const frameFade = t >= 7.2 && t < 11.1 ? Math.min(easeOutQuint(seg(t, 7.2, 7.5)), 1 - easeInOut(seg(t, 10.86, 11.1)))
+    : t >= 16.2 && t < 19.5 ? Math.min(easeOutQuint(seg(t, 16.2, 16.5)), 1 - easeInOut(seg(t, 19.26, 19.5)))
+    : 0;
+  frame.style.opacity = frameFade;
+  if (frameFade > 0) {
+    const drift = lerp(1.0, 1.035, seg(t, 16.2, 19.5));
+    frame.style.transform = `translate(-50%, -50%) scale(${drift})`;
+  }
+
+  // ---------- full-bleed ----------
+  const full = el('full');
+  const lyricsOn = Math.min(easeOutQuint(seg(t, 11.10, 11.42)), 1 - easeInOut(seg(t, 12.36, 12.60)));
+  const settingsOn = Math.min(easeOutQuint(seg(t, 12.60, 12.92)), 1 - easeInOut(seg(t, 15.94, 16.20)));
+  const bestOn = Math.min(easeOutQuint(seg(t, 21.50, 21.80)), 1 - easeInOut(seg(t, 23.24, 23.50)));
+  const montOn = Math.min(easeOut(seg(t, 28.0, 28.22)), 1 - easeInOut(seg(t, 32.74, 33.0)));
+  const fullOn = Math.max(lyricsOn, settingsOn, bestOn, montOn);
+  full.style.opacity = fullOn;
+  if (lyricsOn > 0) {
+    const img = el('fullImg');
+    img.style.transform = `scale(${lerp(1.42, 1.52, seg(t, 11.1, 12.6))}) translate(${lerp(-2, 0, seg(t, 11.1, 12.6))}%, 0%)`;
+    img.style.filter = 'brightness(1.32) contrast(1.06)';
+  } else if (settingsOn > 0) {
+    const fx = t < 14.5;
+    const z = fx ? 1.78 : 1.5;
+    const shift = fx ? 0 : -7;
+    el('fullImg').style.transform = `scale(${z}) translateY(${shift}%)`;
+    el('fullImg').style.filter = 'brightness(1.2) contrast(1.05)';
+  } else if (bestOn > 0) {
+    el('fullImg').style.transform = 'scale(1.04)';
+    el('fullImg').style.filter = 'brightness(.36) blur(2px)';
+  } else if (montOn > 0) {
+    el('fullImg').style.transform = `scale(${lerp(1.06, 1.0, seg(t, 28, 33))})`;
+    el('fullImg').style.filter = 'brightness(1.16) contrast(1.05)';
+  }
+
+  // montage label
+  const lab = el('fullLabel');
+  if (montOn > 0) {
+    let current = MONTAGE_LABELS[0];
+    for (const item of MONTAGE_LABELS) if (t >= item[0]) current = item;
+    lab.textContent = current[1];
+    lab.style.opacity = montOn * Math.min(easeOut(seg(t, current[0], current[0] + 0.16)), 1);
+  } else {
+    lab.style.opacity = 0;
+  }
+
+  // ---------- photo ----------
+  const photoOn = Math.min(easeOutQuint(seg(t, 19.50, 19.86)), 1 - easeInOut(seg(t, 21.26, 21.50)));
+  el('photo').style.opacity = photoOn;
+  if (photoOn > 0) {
+    el('photo').querySelector('img').style.transform = `scale(${lerp(1.03, 1.09, seg(t, 19.5, 21.5))})`;
+    el('playerPill').style.transform = `translateX(-50%) translateY(${(1 - easeOutQuint(seg(t, 19.6, 20.1))) * -12}px)`;
+    el('photoCap').style.opacity = easeOut(seg(t, 19.85, 20.25));
+    el('playerPill').style.opacity = easeOut(seg(t, 19.6, 19.95));
+    el('playerPill').querySelector('.bar i').style.width = `${lerp(30, 44, seg(t, 19.5, 21.5))}%`;
+  }
+
+  // ---------- free ----------
+  const freeOn = seg(t, 23.40, 23.74) * (1 - easeInOut(seg(t, 27.74, 28.02)));
+  el('free').style.opacity = freeOn;
+  if (freeOn > 0) {
+    const at = [23.44, 24.94, 26.44];
+    const act = t >= at[2] ? 2 : t >= at[1] ? 1 : 0;
+    ['f1', 'f2', 'f3'].forEach((id, i) => {
+      const e = easeOut(seg(t, at[i], at[i] + 0.3));
+      const node = el(id);
+      node.style.opacity = e;
+      node.style.transform = `translateY(${(1 - e) * 10}px)`;
+      node.className = i === act ? '' : 'dim';
+    });
+  }
+
+  // ---------- end ----------
+  const end = el('end');
+  const endOn = seg(t, 33.94, 34.34);
+  end.style.opacity = endOn;
+  if (endOn > 0) {
+    const mIn = easeOutQuint(seg(t, 34.02, 34.58));
+    const mark = end.querySelector('.mark');
+    mark.style.opacity = mIn;
+    mark.style.transform = `translateX(-50%) scale(${lerp(0.86, 1, mIn)})`;
+    end.querySelector('.name').style.opacity = easeOut(seg(t, 34.12, 34.62));
+    end.querySelector('.pill').style.opacity = easeOut(seg(t, 34.28, 34.78));
+    end.querySelector('.plats').style.opacity = easeOut(seg(t, 34.40, 34.90));
+    const tail = end.querySelector('.tail');
+    const tIn = easeOut(seg(t, 34.56, 35.08));
+    tail.style.opacity = tIn;
+    tail.style.transform = `translateY(${(1 - tIn) * 8}px)`;
+  }
+
+  const capVisible = (t < 19.5) || (t >= 21.5 && t < 23.5) || (t >= 33.0 && t < 34.05);
+  capEl.style.opacity = capVisible ? 1 : 0;
+}
+
+window.DURATION = 36.9333;
+window.seek = seek;
+seek(0);
+</script>
+</body>
+</html>

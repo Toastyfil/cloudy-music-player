@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cloudy — TikTok</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #050506; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #050506; }
+  img { display: block; }
+
+  #glowTop { position: absolute; left: -22%; top: -4%; width: 144%; height: 42%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.12), transparent 72%); }
+  #glowBottom { position: absolute; left: -28%; bottom: -10%; width: 156%; height: 40%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.07), transparent 70%); }
+  #vig { position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    background: radial-gradient(86% 66% at 50% 46%, rgba(0,0,0,0), rgba(0,0,0,.55)); }
+
+  #headline { position: absolute; left: 62px; right: 62px; top: 268px; z-index: 7; text-align: center;
+    font-size: 76px; font-weight: 800; letter-spacing: -0.038em; line-height: 1.05;
+    text-shadow: 0 6px 40px rgba(0,0,0,.92); }
+
+  /* app footage */
+  #screen { position: absolute; inset: 0; z-index: 2; opacity: 0; overflow: hidden; }
+  #screen img { width: 1080px; height: 1920px; object-fit: cover; }
+  #card { position: absolute; left: 40px; top: 650px; width: 1000px; height: 700px; z-index: 3; opacity: 0; overflow: hidden;
+    border-radius: 26px; background: #000;
+    box-shadow: 0 70px 150px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.12), 0 0 160px rgba(255,255,255,.05); }
+  #shot { position: absolute; inset: 0; background-repeat: no-repeat; background-position: center; background-size: cover; }
+  #card .edge { position: absolute; inset: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.08), inset 0 -90px 120px rgba(0,0,0,.45); }
+
+  /* scene 1 — five apps */
+  #s1 { position: absolute; inset: 0; z-index: 6; opacity: 0; }
+  #s1 .rings { position: absolute; left: 50%; top: 47%; width: 860px; height: 860px; transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, rgba(255,255,255,.14), rgba(255,255,255,.04) 42%, transparent 72%); border-radius: 50%; }
+  #s1 .ring1, #s1 .ring2 { position: absolute; left: 50%; top: 47%; border-radius: 50%; transform: translate(-50%, -50%);
+    border: 1px solid rgba(255,255,255,.12); }
+  #s1 .ring1 { width: 540px; height: 540px; }
+  #s1 .ring2 { width: 290px; height: 290px; border-color: rgba(255,255,255,.18); }
+  #s1 .icon { position: absolute; left: 50%; top: 45%; width: 200px; height: 200px; transform: translate(-50%, -50%);
+    filter: drop-shadow(0 0 70px rgba(255,255,255,.35)); }
+  #s1 .icon svg { width: 100%; height: 100%; }
+  #s1 .name { position: absolute; left: 0; right: 0; top: 1010px; text-align: center; font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
+  #cycleDots { position: absolute; left: 0; right: 0; top: 1092px; display: flex; gap: 14px; justify-content: center; }
+
+  /* scene 2 — merged */
+  #s2 { position: absolute; inset: 0; z-index: 6; opacity: 0; }
+  #s2 .blob { position: absolute; border-radius: 50%; filter: blur(52px); opacity: .55; }
+  #s2 .ico { position: absolute; width: 200px; height: 200px; opacity: .92; }
+  #s2 .ico svg { width: 100%; height: 100%; filter: blur(1px); }
+  #s2 .star { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%);
+    background: radial-gradient(circle, #fff, rgba(255,255,255,.15) 60%, transparent 70%); border-radius: 50%; }
+
+  /* end */
+  #end { position: absolute; inset: 0; z-index: 7; opacity: 0; text-align: center; }
+  #end .mark { position: absolute; left: 50%; top: 552px; transform: translateX(-50%); width: 168px; height: 168px; fill: #fff;
+    filter: drop-shadow(0 0 44px rgba(255,255,255,.42)); }
+  #end .name { position: absolute; left: 0; right: 0; top: 746px; font-size: 118px; font-weight: 800; letter-spacing: -0.05em; }
+  #end .pill { position: absolute; left: 50%; top: 920px; transform: translateX(-50%); padding: 18px 46px; border-radius: 999px;
+    border: 2px solid rgba(255,255,255,.9); font-size: 38px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+  #end .plats { position: absolute; left: 0; right: 0; top: 1054px; font-size: 32px; color: #a9adb6; letter-spacing: -0.01em; }
+  #end .tail { position: absolute; left: 0; right: 0; top: 1162px; display: flex; flex-direction: column; gap: 14px;
+    font-size: 38px; font-weight: 700; letter-spacing: -0.025em; }
+  #end .tail span { opacity: 0; }
+  #end .tail .acc { color: #ff4d17; }
+
+  /* chrome */
+  #profile { position: absolute; left: 56px; top: 148px; z-index: 9; display: flex; align-items: center; gap: 14px;
+    text-shadow: 0 2px 14px rgba(0,0,0,.9); }
+  #profile .logo { width: 56px; height: 56px; border-radius: 15px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }
+  #profile .logo img { width: 100%; height: 100%; }
+  #profile .who { display: flex; flex-direction: column; line-height: 1.08; }
+  #profile .who b { font-size: 29px; font-weight: 700; letter-spacing: -0.02em; }
+  #profile .who i { font-style: normal; font-size: 22px; color: #c9ced7; }
+  #mark { position: absolute; right: 60px; bottom: 372px; z-index: 9; display: flex; align-items: center; gap: 12px;
+    text-shadow: 0 2px 14px rgba(0,0,0,.9); }
+  #mark svg { width: 44px; height: 44px; fill: #fff; }
+  #mark .who { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; }
+  #mark .who b { font-size: 27px; font-weight: 700; }
+  #mark .who i { font-style: normal; font-size: 20px; color: #c9ced7; }
+
+  #grain { position: absolute; inset: 0; z-index: 10; opacity: .05; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E"); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glowTop"></div>
+  <div id="glowBottom"></div>
+
+  <div id="screen"><img id="fullimg" alt="" /></div>
+  <div id="card"><div id="shot"></div><div class="edge"></div></div>
+  <div id="headline"></div>
+
+  <section id="s1">
+    <div class="rings"></div><div class="ring1"></div><div class="ring2"></div>
+    <div class="icon" id="cycleIcon"></div>
+    <div class="name" id="cycleName">Spotify</div>
+    <div id="cycleDots"></div>
+  </section>
+
+  <section id="s2">
+    <div class="blob" style="left:150px;top:640px;width:420px;height:420px;background:#1ed760"></div>
+    <div class="blob" style="left:520px;top:560px;width:400px;height:400px;background:#ff2d55"></div>
+    <div class="blob" style="left:400px;top:880px;width:430px;height:430px;background:#a855f7"></div>
+    <div class="blob" style="left:210px;top:960px;width:420px;height:420px;background:#ff7700"></div>
+    <div class="ico" style="left:216px;top:706px"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#1ed760"/><path d="M6.3 9.1c3.6-.9 7.2-.5 10.1 1.2M6.9 12.4c3-.6 5.9-.3 8.3 1.1M7.4 15.5c2.3-.5 4.6-.2 6.5.9" stroke="#06341c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></div>
+    <div class="ico" style="left:596px;top:620px"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.6" fill="#fa2d48"/><path d="M16.6 6.4 10.6 8v7.4a2.5 2.5 0 1 1-2.5-2.5c.3 0 .6 0 .9.1V5.8l8.2-1.7v8.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .6 0 .9.1Z" fill="#fff"/></svg></div>
+    <div class="ico" style="left:470px;top:892px"><svg viewBox="0 0 24 24"><rect x="1" y="4.6" width="22" height="14.8" rx="4.6" fill="#ff0033"/><path d="M10 8.6 16.3 12 10 15.4Z" fill="#fff"/></svg></div>
+    <div class="ico" style="left:190px;top:1010px"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#ff7700"/><path d="M3.4 16.4h1M6 14.4v3.4M8.4 12.2v5.6M10.8 15v2.8M13.2 17.2h6.6a3 3 0 0 0 .2-6 4.7 4.7 0 0 0-7.3-2.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg></div>
+    <div class="ico" style="left:772px;top:830px"><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#08080a"/><path d="M5.6 8.6 8 11l-2.4 2.4L3.2 11Zm5.4 0L13.4 11 11 13.4 8.6 11Zm5.4 0L18.8 11l-2.4 2.4L14 11ZM11 14l2.4 2.4L11 18.8 8.6 16.4Z" fill="#fff"/></svg></div>
+    <div class="star"></div>
+  </section>
+
+  <section id="end">
+    <svg class="mark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="name">cloudy</div>
+    <div class="pill">github.com/Toastyfil</div>
+    <div class="plats">Windows · macOS · Linux</div>
+    <div class="tail">
+      <span id="t1">free. no viruses.</span>
+      <span id="t2">no telemetry.</span>
+      <span id="t3" class="acc">open source.</span>
+    </div>
+  </section>
+
+  <div id="profile">
+    <div class="logo"><img src="icon.png" alt="" /></div>
+    <div class="who"><b>Cloudy</b><i>@cloudy</i></div>
+  </div>
+  <div id="mark">
+    <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="who"><b>Cloudy</b><i>@cloudy</i></div>
+  </div>
+
+  <div id="vig"></div>
+  <div id="grain"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeOutQuint = (x) => 1 - Math.pow(1 - clamp(x), 5);
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const el = (id) => document.getElementById(id);
+
+const H = [
+  'Why do you have 5 music apps?',
+  'What if they were one?',
+  'Your whole library. One place.',
+  'Lyrics, synced word by word.',
+  'Paste a link. Bring your playlist.',
+  'No account. No sign-in.',
+  '',
+];
+const CUTS = [0, 3.0, 6.0, 11.4, 16.8, 20.0, 21.8, 24.5333];
+
+let loaded = -1;
+window.setFrame = (index) => {
+  if (index === loaded) return Promise.resolve();
+  loaded = index;
+  const src = `pickI/f${String(index).padStart(4, '0')}.jpg`;
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      el('shot').style.backgroundImage = `url(${image.src})`;
+      el('fullimg').src = image.src;
+      resolve();
+    };
+    image.onerror = () => resolve();
+    image.src = src;
+  });
+};
+
+const CYCLE = [
+  { name: 'Spotify', svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.4" fill="#1ed760"/><path d="M6.3 9.1c3.6-.9 7.2-.5 10.1 1.2M6.9 12.4c3-.6 5.9-.3 8.3 1.1M7.4 15.5c2.3-.5 4.6-.2 6.5.9" stroke="#06341c" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>' },
+  { name: 'Apple Music', svg: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.6" fill="#fa2d48"/><path d="M16.6 6.4 10.6 8v7.4a2.5 2.5 0 1 1-2.5-2.5c.3 0 .6 0 .9.1V5.8l8.2-1.7v8.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .6 0 .9.1Z" fill="#fff"/></svg>' },
+  { name: 'YouTube', svg: '<svg viewBox="0 0 24 24"><rect x="1" y="4.6" width="22" height="14.8" rx="4.6" fill="#ff0033"/><path d="M10 8.6 16.3 12 10 15.4Z" fill="#fff"/></svg>' },
+  { name: 'SoundCloud', svg: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#ff7700"/><path d="M3.4 16.4h1M6 14.4v3.4M8.4 12.2v5.6M10.8 15v2.8M13.2 17.2h6.6a3 3 0 0 0 .2-6 4.7 4.7 0 0 0-7.3-2.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>' },
+  { name: 'TIDAL', svg: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#08080a"/><path d="M5.6 8.6 8 11l-2.4 2.4L3.2 11Zm5.4 0L13.4 11 11 13.4 8.6 11Zm5.4 0L18.8 11l-2.4 2.4L14 11ZM11 14l2.4 2.4L11 18.8 8.6 16.4Z" fill="#fff"/></svg>' },
+];
+const dots = el('cycleDots');
+CYCLE.forEach(() => {
+  const d = document.createElement('span');
+  d.style.cssText = 'width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.25);display:block';
+  dots.appendChild(d);
+});
+
+function sceneAt(t) {
+  for (let i = 0; i < CUTS.length - 1; i++) if (t >= CUTS[i] && t < CUTS[i + 1]) return i;
+  return 6;
+}
+
+function seek(t) {
+  const s = sceneAt(t);
+  const start = CUTS[s];
+  const end = CUTS[s + 1] ?? 24.5333;
+  const enter = easeOutQuint(seg(t, start, start + 0.4));
+  const leave = 1 - easeInOut(seg(t, end - 0.24, end));
+  const vis = Math.min(enter, leave);
+
+  // headline
+  const head = el('headline');
+  head.textContent = H[s] || '';
+  head.style.opacity = s === 6 ? 0 : vis;
+  head.style.transform = `translateY(${(1 - enter) * 16 - (1 - leave) * 12}px)`;
+  head.style.filter = `blur(${(1 - enter) * 5}px)`;
+
+  // footage
+  const card = el('card');
+  const cardScene = s === 2 || s === 4 || s === 5;
+  card.style.opacity = cardScene ? vis : 0;
+  card.style.filter = s === 5 ? 'brightness(1.45) contrast(1.03)' : 'none';
+  card.style.transform = `translateY(${(1 - enter) * 20}px)`;
+  card.style.left = '40px';
+  card.style.top = '650px';
+  card.style.width = '1000px';
+  card.style.height = '700px';
+  card.style.borderRadius = '26px';
+  const shot = el('shot');
+
+  const lyricsScene = s === 3;
+  card.style.opacity = lyricsScene ? vis : cardScene ? vis : 0;
+  if (lyricsScene) {
+    // Tall crop that holds just the lyric column.
+    card.style.left = '40px';
+    card.style.top = '600px';
+    card.style.width = '1000px';
+    card.style.height = '840px';
+    card.style.borderRadius = '28px';
+    shot.style.backgroundSize = `${178 + seg(t, 11.4, 16.8) * 6}% auto`;
+    shot.style.backgroundPosition = '70% 46%';
+  } else if (s === 5) {
+    // Settings dialog, framed to fill the card.
+    shot.style.backgroundSize = '160% auto';
+    shot.style.backgroundPosition = '56% 44%';
+  } else if (s === 4) {
+    shot.style.backgroundSize = '240% auto';
+    shot.style.backgroundPosition = '50% 14%';
+  } else {
+    // Whole app window, unchanged aspect so nothing is clipped.
+    card.style.top = '700px';
+    card.style.height = '562.5px';
+    shot.style.backgroundSize = 'cover';
+    shot.style.backgroundPosition = 'center';
+  }
+  el('screen').style.opacity = 0;
+
+  // scene 1
+  el('s1').style.opacity = s === 0 ? 1 : 0;
+  if (s === 0) {
+    const p = easeOutQuint(seg(t, 0.1, 0.8));
+    const idx = Math.min(CYCLE.length - 1, Math.max(0, Math.floor((t - 0.55) / 0.42)));
+    const icon = el('cycleIcon');
+    const name = el('cycleName');
+    const entry = CYCLE[idx];
+    if (icon.dataset.idx !== String(idx)) {
+      icon.dataset.idx = String(idx);
+      icon.innerHTML = entry.svg;
+      name.textContent = entry.name;
+    }
+    const pulse = 1 - (1 - easeOutQuint(seg(t, 0.55 + idx * 0.42, 0.72 + idx * 0.42))) * 0.18;
+    icon.style.transform = `translate(-50%, -50%) scale(${(0.86 + p * 0.14) * pulse})`;
+    icon.style.opacity = p;
+    name.style.opacity = p;
+    el('s1').querySelectorAll('.rings, .ring1, .ring2').forEach((n) => { n.style.opacity = p * 0.9; });
+    dots.querySelectorAll('span').forEach((d, i) => {
+      d.style.background = i <= idx ? 'rgba(255,255,255,.9)' : 'rgba(255,255,255,.22)';
+      d.style.transform = `scale(${i === idx ? 1.25 : 1})`;
+    });
+    dots.style.opacity = p;
+  }
+
+  // scene 2
+  el('s2').style.opacity = s === 1 ? 1 : 0;
+  if (s === 1) {
+    const p = easeOut(seg(t, 3.0, 3.9));
+    el('s2').querySelectorAll('.ico').forEach((n, i) => {
+      const e = easeOutQuint(seg(t, 3.05 + i * 0.09, 3.8 + i * 0.09));
+      n.style.opacity = e * 0.92;
+      n.style.transform = `translateY(${(1 - e) * 26 + Math.sin((t + i) * 1.4) * 7}px)`;
+    });
+    el('s2').querySelector('.star').style.opacity = p;
+  }
+
+  // end
+  el('end').style.opacity = s === 6 ? 1 : 0;
+  if (s === 6) {
+    const eIn = easeOutQuint(seg(t, 21.85, 22.5));
+    const mark = el('end').querySelector('.mark');
+    mark.style.opacity = eIn;
+    mark.style.transform = `translateX(-50%) scale(${0.9 + eIn * 0.1})`;
+    el('end').querySelector('.name').style.opacity = easeOut(seg(t, 22.0, 22.55));
+    el('end').querySelector('.pill').style.opacity = easeOut(seg(t, 22.2, 22.75));
+    el('end').querySelector('.plats').style.opacity = easeOut(seg(t, 22.35, 22.9));
+    ['t1', 't2', 't3'].forEach((id, i) => {
+      const e = easeOut(seg(t, 22.5 + i * 0.14, 23.0 + i * 0.14));
+      el(id).style.opacity = e;
+      el(id).style.transform = `translateY(${(1 - e) * 10}px)`;
+    });
+  }
+
+  // chrome
+  const chrome = s === 6 ? 0 : 1;
+  el('profile').style.opacity = chrome;
+  el('mark').style.opacity = chrome;
+}
+
+window.DURATION = 24.5333;
+window.seek = seek;
+seek(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cloudy — one of one</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 576px; overflow: hidden; background: #050506; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1024px; height: 576px; overflow: hidden; background: #050506; }
+  img { display: block; }
+
+  #glow { position: absolute; left: 50%; top: 54%; width: 1200px; height: 760px; transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, rgba(255,255,255,.09), rgba(255,255,255,.02) 55%, transparent 72%); }
+
+  #vignette { position: absolute; inset: 0; z-index: 9; pointer-events: none;
+    background: radial-gradient(92% 78% at 50% 50%, rgba(0,0,0,0) 40%, rgba(0,0,0,.55)); }
+  #grain { position: absolute; inset: 0; z-index: 10; opacity: .055; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* ---------- captions ---------- */
+  #caption { position: absolute; left: 0; right: 0; top: 30px; z-index: 8; text-align: center; padding: 0 40px;
+    font-size: 37px; font-weight: 800; letter-spacing: -.032em; line-height: 1.14;
+    text-shadow: 0 4px 30px rgba(0,0,0,.9); }
+  #caption .w { color: #fff; }
+  #caption .g { color: #8d929c; }
+
+  /* ---------- icon row ---------- */
+  #icons { position: absolute; inset: 0; z-index: 6; }
+  .icon { position: absolute; left: 0; top: 0; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 26px;
+    display: grid; place-items: center; box-shadow: 0 18px 40px rgba(0,0,0,.6); will-change: transform, opacity; }
+  .icon svg { width: 52%; height: 52%; }
+  .icon .halo { position: absolute; inset: -26px; border-radius: 50%; filter: blur(18px); opacity: .55; z-index: -1; }
+  #appLabel { position: absolute; left: 0; right: 0; top: 366px; text-align: center; font-size: 23px;
+    font-weight: 600; color: #b6bbc4; letter-spacing: -.01em; }
+
+  /* ---------- planet / logo ---------- */
+  #planet { position: absolute; inset: 0; z-index: 7; opacity: 0; }
+  #planet .ring { position: absolute; left: 50%; top: 47%; width: 392px; height: 392px; margin: -196px 0 0 -196px;
+    border-radius: 50%; border: 1px solid rgba(255,255,255,.16);
+    background: radial-gradient(closest-side, rgba(255,255,255,.10), rgba(5,5,6,.9) 64%, rgba(5,5,6,1) 72%);
+    box-shadow: 0 0 90px rgba(255,255,255,.10), inset 0 0 70px rgba(255,255,255,.06); }
+  #planet .rays { position: absolute; left: 50%; top: 47%; width: 392px; height: 392px; margin: -196px 0 0 -196px;
+    border-radius: 50%; opacity: .5;
+    background: repeating-conic-gradient(from 0deg, rgba(255,255,255,.09) 0deg 1deg, transparent 1deg 7deg);
+    mask-image: radial-gradient(closest-side, rgba(0,0,0,.9), transparent 72%); }
+  #planet .mark { position: absolute; left: 50%; top: 47%; width: 96px; height: 96px; margin: -48px 0 0 -48px; fill: #fff;
+    filter: drop-shadow(0 0 26px rgba(255,255,255,.7)); }
+  #planet .word { position: absolute; left: 0; right: 0; top: 318px; text-align: center; font-size: 25px;
+    font-weight: 600; color: #c6cbd3; letter-spacing: -.01em; }
+
+  /* ---------- screenshot card ---------- */
+  #shotWrap { position: absolute; inset: 0; z-index: 5; opacity: 0; perspective: 1400px; }
+  #shotCard { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); overflow: hidden;
+    border-radius: 12px; background: #0a0a0b;
+    box-shadow: 0 40px 90px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.10), 0 0 90px rgba(255,255,255,.05); }
+  #shotImg { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; filter: brightness(1.12) contrast(1.05); }
+
+  /* ---------- photo / mini player ---------- */
+  #photo { position: absolute; inset: 0; z-index: 4; opacity: 0; }
+  #photo img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.02) brightness(.92); }
+  #photo .shade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(0,0,0,.35), rgba(0,0,0,.15) 40%, rgba(0,0,0,.75)); }
+  #playerPill { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); width: 474px; height: 68px;
+    display: flex; align-items: center; gap: 12px; padding: 0 14px 0 9px; border-radius: 16px;
+    background: rgba(10,10,12,.82); backdrop-filter: blur(14px);
+    box-shadow: 0 24px 54px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.15), inset 0 1px 0 rgba(255,255,255,.08); }
+  #playerPill .cov { width: 48px; height: 48px; border-radius: 10px; overflow: hidden; flex: none; }
+  #playerPill .cov img { width: 100%; height: 100%; object-fit: cover; }
+  #playerPill .txt { display: flex; flex-direction: column; line-height: 1.15; flex: 1; min-width: 0; }
+  #playerPill .txt b { font-size: 14.5px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+  #playerPill .txt span { font-size: 11.5px; color: #8d929c; white-space: nowrap; }
+  #playerPill .ctr { display: flex; align-items: center; gap: 9px; flex: none; }
+  #playerPill .ctr svg { width: 15px; height: 15px; fill: rgba(255,255,255,.9); }
+  #playerPill .bar { position: absolute; left: 14px; right: 14px; bottom: 7px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.16); }
+  #playerPill .bar i { display: block; width: 38%; height: 100%; border-radius: 2px; background: #fff; }
+  #photoCap { top: 372px; bottom: auto; }
+  #photoCap { position: absolute; left: 0; right: 0; bottom: 54px; z-index: 8; text-align: center;
+    font-size: 34px; font-weight: 800; letter-spacing: -.03em; text-shadow: 0 4px 26px rgba(0,0,0,.95); }
+
+  /* ---------- free lines ---------- */
+  #free { position: absolute; left: 92px; top: 208px; z-index: 8; opacity: 0; }
+  #free div { font-size: 52px; font-weight: 800; letter-spacing: -.035em; line-height: 1.28; }
+  #free .dim { color: #3a3d44; }
+
+  /* ---------- montage ---------- */
+  #montage { position: absolute; inset: 0; z-index: 5; opacity: 0; }
+  #montage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(1.1) contrast(1.04); }
+  #montage .wash { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(5,5,6,.35), rgba(0,0,0,.2) 45%, rgba(0,0,0,.85)); }
+  #montage .label { position: absolute; left: 46px; bottom: 40px; font-size: 46px; font-weight: 800; letter-spacing: -.035em; }
+
+  /* ---------- end ---------- */
+  #end { position: absolute; inset: 0; z-index: 8; opacity: 0; text-align: center; }
+  #end .mark { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); width: 92px; height: 92px; fill: #fff;
+    filter: drop-shadow(0 0 30px rgba(255,255,255,.45)); }
+  #end .name { position: absolute; left: 0; right: 0; top: 216px; font-size: 74px; font-weight: 800; letter-spacing: -.05em; }
+  #end .pill { position: absolute; left: 50%; top: 320px; transform: translateX(-50%); padding: 10px 24px; border-radius: 999px;
+    border: 1.5px solid rgba(255,255,255,.85); font-size: 21px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+  #end .plats { position: absolute; left: 0; right: 0; top: 368px; font-size: 17px; color: #a9adb6; }
+  #end .tail { position: absolute; left: 0; right: 0; top: 408px; font-size: 19px; font-weight: 700; letter-spacing: -.02em;
+    color: #d3d7de; opacity: 0; }
+  #end .tail .acc { color: #ff4d17; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+
+  <div id="photo">
+    <img src="../ref8/overlay.jpg" alt="" />
+    <div class="shade"></div>
+    <div id="playerPill">
+      <div class="cov"><img src="ref8-cover.png" alt="" /></div>
+      <div class="txt"><b>Midnight City</b><span>M83 · Hurry Up, We're Dreaming</span></div>
+      <div class="ctr">
+        <svg viewBox="0 0 24 24"><path d="M7 6h2.2v12H7zM19 6v12L9.8 12z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M8 5.5v13L19 12z"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M14.8 6H17v12h-2.2zM5 6v12l9.2-6z"/></svg>
+      </div>
+      <div class="bar"><i></i></div>
+    </div>
+    <div id="photoCap"><span class="g">Minimize it.</span> <span class="w">It stays.</span></div>
+  </div>
+
+  <div id="montage"><img id="montageImg" src="ref8-search.png" alt="" /><div class="wash"></div><div class="label" id="montageLabel"></div></div>
+
+  <div id="shotWrap"><div id="shotCard"><img id="shotImg" src="ref8-search.png" alt="" /></div></div>
+
+  <div id="icons"></div>
+  <div id="appLabel"></div>
+
+  <div id="planet">
+    <div class="ring"></div>
+    <div class="rays"></div>
+    <svg class="mark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="word">All your music.</div>
+  </div>
+
+  <div id="caption"></div>
+
+  <div id="free">
+    <div id="f1">Free.</div>
+    <div id="f2">No ads.</div>
+    <div id="f3">No subscriptions.</div>
+  </div>
+
+  <section id="end">
+    <svg class="mark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+    <div class="name">cloudy</div>
+    <div class="pill">github.com/Toastyfil</div>
+    <div class="plats">Windows · macOS · Linux</div>
+    <div class="tail">free. no telemetry. <span class="acc">open source.</span></div>
+  </section>
+
+  <div id="vignette"></div>
+  <div id="grain"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeOutQuint = (x) => 1 - Math.pow(1 - clamp(x), 5);
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const lerp = (a, b, x) => a + (b - a) * x;
+const el = (id) => document.getElementById(id);
+
+/* ---------- catalog icons ---------- */
+const ICONS = [
+  { name: 'YouTube Music', color: '#ff0033', glyph: '<circle cx="12" cy="12" r="10.4" fill="#ff0033"/><circle cx="12" cy="12" r="8.2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M10.1 8.4 16 12l-5.9 3.6z" fill="#fff"/>' },
+  { name: 'SoundCloud', color: '#ff7700', glyph: '<circle cx="12" cy="12" r="10.4" fill="#ff7700"/><path d="M6.2 14.6v-3.1M8.1 14.9V9.6M10 14.9V8.3M11.9 14.9V11.4" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><path d="M13.4 14.9h3.6a2.5 2.5 0 0 0 0-5 3.2 3.2 0 0 0-3.6-2.2z" fill="#fff"/>' },
+  { name: 'Apple Music', color: '#fa2d48', glyph: '<rect x="1.6" y="1.6" width="20.8" height="20.8" rx="5.2" fill="#fa2d48"/><path d="M15.4 6.6v8.1a2.6 2.6 0 1 1-1.6-2.4V8.7l-4.6 1v6.2a2.6 2.6 0 1 1-1.6-2.4V8.3z" fill="#fff"/>' },
+  { name: 'Deezer', color: '#a238ff', glyph: '<circle cx="12" cy="12" r="10.4" fill="#a238ff"/><path d="M5.4 13.6h2.4v4.2H5.4zM9.2 11.2h2.4v6.6H9.2zM13 8.8h2.4v9H13zM16.8 6.4h2.4v11.4h-2.4z" fill="#fff"/>' },
+  { name: 'Audius', color: '#cc0fe0', glyph: '<circle cx="12" cy="12" r="10.4" fill="#cc0fe0"/><path d="M12 5.6 18 18h-3.1l-1-2.2H9.9L8.9 18H5.8z" fill="#fff"/><path d="M11 13.4h2l-1-2.4z" fill="#cc0fe0"/>' },
+];
+
+const iconEls = ICONS.map((def, i) => {
+  const node = document.createElement('div');
+  node.className = 'icon';
+  node.style.background = def.color;
+  node.innerHTML = `<div class="halo" style="background:${def.color}"></div><svg viewBox="0 0 24 24">${def.glyph}</svg>`;
+  el('icons').appendChild(node);
+  return node;
+});
+
+const rowPos = (i) => ({ x: 512 + (i - 2) * 112, y: 292 });
+const clusterPos = (i) => {
+  const off = [[-30, -16], [26, -26], [-6, 14], [34, 18], [-40, 22]][i];
+  return { x: 512 + off[0], y: 292 + off[1] };
+};
+const ringPos = (i) => {
+  const a = -Math.PI / 2 + (i / 5) * Math.PI * 2;
+  return { x: 512 + Math.cos(a) * 168, y: 292 + Math.sin(a) * 122 };
+};
+
+const APPEAR = [0.18, 0.92, 1.66, 2.40, 3.14];
+const CAP = {
+  intro: '<span class="g">Why do you have</span> <span class="w">5</span> <span class="g">music apps?</span>',
+  whatIf: '<span class="g">What if they were</span> <span class="w">one?</span>',
+  allOne: '<span class="w">All of them.</span> <span class="g">One app.</span>',
+  search: '<span class="g">One search.</span> <span class="w">Five catalogs.</span>',
+  oneList: '<span class="g">Every result.</span> <span class="w">One list.</span>',
+  lyrics: '<span class="g">Lyrics.</span> <span class="w">In perfect time.</span>',
+  tempo: '<span class="g">Tempo + reverb.</span> <span class="w">Built in.</span>',
+  eq: '<span class="w">Tune every song.</span>',
+  library: '<span class="g">Your library</span> <span class="w">comes with you.</span>',
+  best: '<span class="g">And the</span> <span class="w">best part?</span>',
+  allOfThem: '<span class="w">All of them.</span>',
+};
+
+const SHOTS = [
+  { t: 7.20, src: 'ref8-search.png', w: 940, h: 402, cap: CAP.search, tilt: [0, 0], zoom: 0.96 },
+  { t: 8.60, src: 'ref8-search.png', w: 940, h: 402, cap: CAP.oneList, tilt: [0, 0], zoom: 1.02 },
+  { t: 11.10, src: 'ref8-lyrics-full.png', w: 800, h: 408, cap: CAP.lyrics, tilt: [0, 0], zoom: 1.0 },
+  { t: 12.60, src: 'ref8-tempo.png', w: 780, h: 200, cap: CAP.tempo, tilt: [0, 0], zoom: 1.0 },
+  { t: 14.50, src: 'ref8-eq.png', w: 830, h: 282, cap: CAP.eq, tilt: [0, 0], zoom: 1.0 },
+  { t: 16.20, src: 'ref8-library.png', w: 870, h: 408, cap: CAP.library, tilt: [0, 0], zoom: 1.0 },
+  { t: 19.50, src: 'ref8-library.png', w: 870, h: 408, cap: '', tilt: [0, 0], zoom: 1.0 },
+];
+
+const MONTAGE = [
+  { t: 28.00, src: 'ref8-search.png', label: 'Search.' },
+  { t: 29.00, src: 'ref8-lyrics-full.png', label: 'Lyrics.' },
+  { t: 30.00, src: 'ref8-eq.png', label: 'EQ.' },
+  { t: 31.00, src: 'ref8-library.png', label: 'Library.' },
+  { t: 32.00, src: 'ref8-queue.png', label: 'Yours.' },
+];
+
+function captionAt(t) {
+  if (t < 3.70) return CAP.intro;
+  if (t < 5.00) return CAP.whatIf;
+  if (t < 6.00) return CAP.allOne;
+  if (t < 7.20) return '';
+  if (t < 8.60) return CAP.search;
+  if (t < 11.10) return CAP.oneList;
+  if (t < 12.60) return CAP.lyrics;
+  if (t < 14.50) return CAP.tempo;
+  if (t < 16.20) return CAP.eq;
+  if (t < 19.50) return CAP.library;
+  if (t < 21.50) return '';
+  if (t < 23.50) return CAP.best;
+  if (t >= 33.00 && t < 34.05) return CAP.allOfThem;
+  return '';
+}
+
+function sceneFade(t, a, b, inDur = 0.30, outDur = 0.22) {
+  return Math.min(easeOutQuint(seg(t, a, a + inDur)), 1 - easeInOut(seg(t, b - outDur, b)));
+}
+
+function setShot(shot) {
+  const img = el('shotImg');
+  if (img.getAttribute('src') !== shot.src) img.setAttribute('src', shot.src);
+  const card = el('shotCard');
+  card.style.width = shot.w + 'px';
+  card.style.height = shot.h + 'px';
+}
+
+let lastShot = null;
+let lastMontage = null;
+
+function seek(t) {
+  const cap = el('caption');
+  const capText = captionAt(t);
+  if (cap.dataset.html !== capText) {
+    cap.innerHTML = capText;
+    cap.dataset.html = capText;
+  }
+
+  // ---- icons (0 → 6.1)
+  const iconsWrap = el('icons');
+  const iconsOn = t < 6.15;
+  iconsWrap.style.opacity = iconsOn ? 1 : 0;
+  const cluster = easeInOut(seg(t, 3.78, 4.70));
+  const toRing = easeInOut(seg(t, 5.00, 5.70));
+  const sink = easeInOut(seg(t, 6.02, 6.15));
+  iconEls.forEach((node, i) => {
+    const appear = easeOutQuint(seg(t, APPEAR[i], APPEAR[i] + 0.34));
+    const p = { x: lerp(rowPos(i).x, clusterPos(i).x, cluster), y: lerp(rowPos(i).y, clusterPos(i).y, cluster) };
+    p.x = lerp(p.x, ringPos(i).x, toRing);
+    p.y = lerp(p.y, ringPos(i).y, toRing);
+    const scale = appear * (0.9 + 0.1 * appear) * (1 - 0.12 * toRing) * (1 - 0.25 * sink);
+    node.style.opacity = appear * (1 - sink);
+    node.style.transform = `translate(${p.x}px, ${p.y}px) scale(${scale})`;
+    node.style.background = ICONS[i].color;
+  });
+
+  // ---- app label under the newest icon
+  const activeIndex = APPEAR.reduce((acc, time, i) => (t >= time ? i : acc), -1);
+  const label = el('appLabel');
+  if (activeIndex >= 0 && t < 3.72) {
+    label.textContent = ICONS[activeIndex].name;
+    label.style.opacity = easeOut(seg(t, APPEAR[activeIndex] + 0.1, APPEAR[activeIndex] + 0.4));
+    const p = rowPos(activeIndex);
+    label.style.transform = `translateX(${p.x - 512}px)`;
+  } else {
+    label.style.opacity = 0;
+  }
+
+  // ---- planet (6.0 → 7.3)
+  const planet = el('planet');
+  const pOn = seg(t, 6.00, 6.55) * (1 - easeInOut(seg(t, 7.00, 7.30)));
+  planet.style.opacity = pOn;
+  const rays = planet.querySelector('.rays');
+  rays.style.transform = `rotate(${(t - 6) * 9}deg)`;
+  planet.querySelector('.ring').style.transform = `scale(${lerp(0.92, 1, easeOutQuint(seg(t, 6.0, 6.9)))})`;
+  planet.querySelector('.mark').style.transform = `scale(${lerp(0.7, 1, easeOutQuint(seg(t, 6.1, 6.8)))})`;
+
+  // ---- screenshot scenes
+  let shot = null;
+  for (const s of SHOTS) if (t >= s.t) shot = s;
+  const shotEnd = shot ? (shot.t + (shot.t < 19.5 ? 2.6 : 0)) : 0;
+  const shotOn = shot && t < 19.5 ? sceneFade(t, shot.t, shot.t + 2.5, 0.28, 0.20) : 0;
+  const wrap = el('shotWrap');
+  wrap.style.opacity = shot ? 0 : 0;
+  if (shot && t >= shot.t && t < 19.5) {
+    if (lastShot !== shot.src) { setShot(shot); lastShot = shot.src; }
+    wrap.style.opacity = shotOn;
+    const local = seg(t, shot.t, shot.t + 2.5);
+    const card = el('shotCard');
+    const tilt = shot.tilt;
+    card.style.transform = `translate(-50%, -50%) scale(${lerp(0.985, 1.012, easeOut(local))}) translateY(${lerp(4, -4, easeOut(local))}px)`;
+    el('shotImg').style.objectPosition = `50% ${lerp(0, 14, local).toFixed(1)}%`;
+  }
+
+  // ---- photo / mini player (19.5 → 21.5)
+  const photo = el('photo');
+  const photoOn = sceneFade(t, 19.50, 21.50, 0.35, 0.22);
+  photo.style.opacity = photoOn;
+  if (photoOn > 0) {
+    photo.querySelector('img').style.transform = `scale(${lerp(1.04, 1.10, seg(t, 19.5, 21.5))})`;
+    el('playerPill').style.transform = `translateX(-50%) translateY(${(1 - easeOutQuint(seg(t, 19.6, 20.1))) * -14}px)`;
+    const pc = el('photoCap');
+    pc.style.opacity = easeOut(seg(t, 19.9, 20.3));
+  }
+
+  // ---- dimmed best-part backdrop (21.5 → 23.5)
+  const bestOn = seg(t, 21.45, 21.8) * (1 - easeInOut(seg(t, 23.2, 23.5)));
+  if (bestOn > 0) {
+    if (lastShot !== 'ref8-library.png') { setShot({ src: 'ref8-library.png', w: 880, h: 412 }); lastShot = 'ref8-library.png'; }
+    wrap.style.opacity = bestOn * 0.55;
+    el('shotCard').style.transform = `translate(-50%, -50%) scale(${lerp(1.0, 1.06, seg(t, 21.5, 23.5))})`;
+    el('shotImg').style.filter = 'brightness(.5) blur(1.2px)';
+  } else {
+    el('shotImg').style.filter = 'brightness(1.12) contrast(1.05)';
+  }
+
+  // ---- free lines (23.5 → 28)
+  const free = el('free');
+  const freeOn = seg(t, 23.40, 23.75) * (1 - easeInOut(seg(t, 27.75, 28.05)));
+  free.style.opacity = freeOn;
+  if (freeOn > 0) {
+    const lines = [['f1', 23.45], ['f2', 24.95], ['f3', 26.45]];
+    const activeIdx = t >= 26.45 ? 2 : t >= 24.95 ? 1 : 0;
+    lines.forEach(([id, at], i) => {
+      const e = easeOut(seg(t, at, at + 0.32));
+      const node = el(id);
+      node.style.opacity = e;
+      node.style.transform = `translateY(${(1 - e) * 12}px)`;
+      node.className = i === activeIdx ? '' : 'dim';
+    });
+  }
+
+  // ---- montage (28 → 33)
+  const montage = el('montage');
+  const montOn = seg(t, 28.00, 28.18) * (1 - easeInOut(seg(t, 32.86, 33.10)));
+  montage.style.opacity = montOn;
+  if (montOn > 0) {
+    let m = MONTAGE[0];
+    for (const item of MONTAGE) if (t >= item.t) m = item;
+    if (lastMontage !== m.src) { el('montageImg').src = m.src; lastMontage = m.src; }
+    el('montageLabel').textContent = m.label;
+    const local = seg(t, m.t, m.t + 1);
+    el('montageImg').style.transform = `scale(${lerp(1.06, 1.0, easeOut(local))})`;
+  }
+
+  // ---- all of them (33 → 34.1): icons again, spread
+  // (icons wrapper was hidden; reuse the same nodes)
+  const spreadOn = t >= 33.0 && t < 34.3;
+  if (spreadOn) {
+    iconsWrap.style.opacity = Math.min(easeOut(seg(t, 33.0, 33.3)), 1 - seg(t, 34.0, 34.25));
+    iconEls.forEach((node, i) => {
+      const p = ringPos(i);
+      const drift = easeOut(seg(t, 33.0, 33.6));
+      node.style.opacity = 1;
+      node.style.transform = `translate(${lerp(512, p.x, drift)}px, ${lerp(292, p.y, drift)}px) scale(${lerp(0.6, 1, drift)})`;
+    });
+  }
+
+  // ---- end card (34 → 36.9333)
+  const e = el('end');
+  const endOn = seg(t, 33.95, 34.35);
+  e.style.opacity = endOn;
+  if (endOn > 0) {
+    const mark = e.querySelector('.mark');
+    const mIn = easeOutQuint(seg(t, 34.05, 34.6));
+    mark.style.opacity = mIn;
+    mark.style.transform = `translateX(-50%) scale(${lerp(0.86, 1, mIn)})`;
+    e.querySelector('.name').style.opacity = easeOut(seg(t, 34.15, 34.65));
+    e.querySelector('.pill').style.opacity = easeOut(seg(t, 34.30, 34.80));
+    e.querySelector('.plats').style.opacity = easeOut(seg(t, 34.42, 34.92));
+    const tail = e.querySelector('.tail');
+    const tIn = easeOut(seg(t, 34.58, 35.10));
+    tail.style.opacity = tIn;
+    tail.style.transform = `translateY(${(1 - tIn) * 8}px)`;
+  }
+
+  // ---- caption fade for the free/montage/end sections
+  const capVisible = (t < 21.5) || (t >= 21.5 && t < 23.5) || (t >= 33.0 && t < 34.05);
+  cap.style.opacity = capVisible ? 1 : 0;
+}
+
+window.DURATION = 36.9333;
+window.seek = seek;
+window.setFrame = () => Promise.resolve();
+seek(0);
+</script>
+</body>
+</html>

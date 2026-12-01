@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Cloudy's own window and bridge surface.",
+  "windows": ["main", "mini"],
+  "permissions": ["core:default"]
+}

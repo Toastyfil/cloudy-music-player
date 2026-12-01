@@ -51,3 +51,22 @@ video/promo/*.mp4
 
 # local hosted-instance test data
 .cloud-test
+
+# Rust shell build output
+src-tauri/target/
+src-tauri/gen/
+
+# Bundled Node runtime for the local service
+bin/node.exe
+bin/node
+
+# Promo reel + reference-capture scratch (regenerable frames, renders, audio)
+video/reel/frames*/
+video/reel/pick*/
+video/reel/final*/
+video/reel/**/*.mp4
+video/reel/**/*.jpg
+video/reel/**/*.png
+video/reel/**/*.m4a
+video/ref*/
+screens/

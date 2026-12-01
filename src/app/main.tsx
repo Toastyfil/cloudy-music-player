@@ -1,3 +1,5 @@
+// The desktop shell's bridge has to exist before anything reads it.
+import '@/shared/api/tauriBridge';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
@@ -6,6 +8,7 @@ import { App } from './App';
 import { MiniPlayer } from '@/features/mini/ui/MiniPlayer';
 import { audioEngine } from '@/features/player/engine/audioEngine';
 import { hydrateOnBoot } from '@/shared/cloud/sync';
+import { setApiOrigin } from '@/shared/api/client';
 
 // Dev-server only handle so the audio graph can be inspected from the console or
 // an automated check. The packaged app loads from file://, so this never runs
@@ -23,8 +26,27 @@ const isMiniWindow = window.location.hash.startsWith('#/mini');
 if (!window.cloudy && !isMiniWindow) void hydrateOnBoot();
 
 // Hash routing keeps deep links working from a file:// bundle in Electron.
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <HashRouter>{isMiniWindow ? <MiniPlayer /> : <App />}</HashRouter>
-  </StrictMode>,
-);
+function renderUi() {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <HashRouter>{isMiniWindow ? <MiniPlayer /> : <App />}</HashRouter>
+    </StrictMode>,
+  );
+}
+
+// The bundled service picks its own port when the default one is taken, so ask
+// the main process where it is before anything is fetched from it. A browser
+// build answers `/api` and keeps using the dev proxy.
+async function boot() {
+  if (window.cloudy) {
+    try {
+      const origin = await window.cloudy.app.apiOrigin();
+      if (origin) setApiOrigin(origin);
+    } catch {
+      /* keep the default origin; requests retry while the service starts */
+    }
+  }
+  renderUi();
+}
+
+void boot();

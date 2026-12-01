@@ -232,6 +232,9 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const { queue } = get();
     const track = queue[index];
     if (!track) return;
+    // "Keep across tracks" off means every new track starts at normal speed.
+    const settings = useSettingsStore.getState();
+    if (!settings.keepTuning) settings.resetTuning();
     const token = ++playToken;
     // Every newer load invalidates any play() still resolving on the old one,
     // and kills the prefetch that would otherwise compete for the new stream.

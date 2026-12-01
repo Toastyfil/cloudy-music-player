@@ -223,13 +223,15 @@ export async function matchEntry(entry) {
   return { ...entry, matched: confidence >= 0.4 ? best : null, confidence };
 }
 
-export async function resolveImport(url, { limit = 200 } = {}) {
+export async function resolveImport(url, { limit = Infinity } = {}) {
   const playlist = await readPlaylist(url);
   if (playlist.kind === 'profile') return { ...playlist, resolved: [] };
 
-  const entries = playlist.tracks.slice(0, limit);
+  // Unlimited by default: a long playlist imports in full, however many tracks
+  // the source hands back.
+  const entries = Number.isFinite(limit) ? playlist.tracks.slice(0, limit) : playlist.tracks;
   const resolved = [];
-  // Small concurrency so a 100-track import finishes in a few seconds without
+  // Small concurrency so a long import finishes in a reasonable time without
   // hammering the upstream catalog.
   const workers = Math.min(4, entries.length || 1);
   let cursor = 0;

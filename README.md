@@ -110,27 +110,27 @@ Windows builds are not code-signed either, so SmartScreen asks for **More info �
 
 ## Build from source
 
-Requirements: Node 22+, npm, and `yt-dlp` on your `PATH` for development (release builds bundle it).
+Requirements: Node 22+, npm, a Rust toolchain (`rustup`, stable), and `yt-dlp` on your `PATH` for development (release builds bundle it). On Windows that also means the MSVC build tools and the WebView2 runtime, which ships with Windows 11 and current Windows 10.
 
 ```sh
 git clone https://github.com/Toastyfil/cloudy-music-player.git
 cd cloudy-music-player
 npm ci
 npm ci --prefix server   # backend dependencies, bundled into the app
-npm run server           # catalog + lyrics service on http://127.0.0.1:3456
-npm run dev              # renderer on http://127.0.0.1:3000 (second terminal)
-npm run electron:dev     # or run the whole app inside Electron instead
+npm run app:dev          # the whole app: Vite renderer + the Rust shell
 ```
+
+The shell starts the bundled catalog service itself, so `npm run server` is only needed when you want that service on its own while working on the renderer.
 
 Packaging:
 
 ```sh
-npm run electron:build:win    # NSIS installer in release/
-npx electron-builder --mac    # DMG; must be run on macOS
-npx electron-builder --linux  # AppImage / deb
+npm run app:build        # installer for this platform (NSIS on Windows) in src-tauri/target/release/bundle
+npm run app:check        # cargo check, the fast Rust typecheck
+npm run typecheck        # TypeScript
 ```
 
-`npm run dist:win:signed` packages with a code-signing certificate from `certificates/cloudy.pfx` or `CSC_LINK`; `-- --dev` signs with a throwaway self-signed certificate to test the pipeline. Signed releases are what stop antivirus and SmartScreen from flagging Cloudy — repository secrets and certificate steps are in [docs/signing.md](docs/signing.md).
+Signing a Windows installer with the Azure Trusted Signing profile or a PFX certificate is described in [docs/signing.md](docs/signing.md); signing is what stops antivirus and SmartScreen from flagging Cloudy.
 
 ---
 
@@ -138,12 +138,12 @@ npx electron-builder --linux  # AppImage / deb
 
 | Layer | Tech |
 | --- | --- |
-| Desktop shell | Electron 37 — frameless window, mini player, tray, `cloudy://` deep links, native media keys |
+| Desktop shell | Rust + Tauri 2 (`src-tauri/`) — native window, mini player, tray, `cloudy://` deep links, media keys, SQLite via `rusqlite`, Discord presence over IPC, updater. The window is the OS webview (WebView2 / WKWebView / WebKitGTK), not a bundled browser |
 | Frontend | React 19 + TypeScript, Vite, Tailwind CSS v4, Framer Motion |
 | Audio | One `<audio>` element through a WebAudio graph: gain → EQ → pan → analyser → DSP chain |
 | Local service | Node + Express on `127.0.0.1:3456`: catalog search, stream resolution, lyrics, artwork |
 | Storage | SQLite for library, favorites, playlists and history; audio and lyrics cached on disk |
-| Packaging | electron-builder, GitHub Actions for the Windows installer, both macOS architectures and the Linux AppImage/deb |
+| Packaging | Tauri bundler (NSIS on Windows, DMG on macOS, AppImage/deb on Linux) |
 
 The service is bundled inside the app and started on launch. Nothing leaves your machine except the catalog requests needed to search and fetch audio.
 

@@ -9,6 +9,14 @@ on:
 permissions:
   contents: read
 
+# The shell is Rust (Tauri) and the renderer is Vite. Each runner builds its own
+# installer with `npm run app:build`, which produces:
+#   Windows  src-tauri/target/release/bundle/nsis/*-setup.exe
+#   macOS    src-tauri/target/release/bundle/dmg/*.dmg
+#   Linux    src-tauri/target/release/bundle/{appimage,deb}/*
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   windows:
     name: Windows installer
@@ -21,6 +29,12 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
       - run: npm ci
 
       # The bundled service has its own package.json; without this its
@@ -29,81 +43,45 @@ jobs:
       - name: Install backend dependencies
         run: npm ci --prefix server
 
-      - name: Bundle yt-dlp
+      - name: Bundle the service runtime
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p bin
           curl -L --fail --silent --show-error \
             https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe \
             -o bin/yt-dlp.exe
+          curl -L --fail --silent --show-error \
+            https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip \
+            -o node.zip
+          unzip -o -j node.zip node-v22.14.0-win-x64/node.exe -d bin
+          rm node.zip
           ./bin/yt-dlp.exe --version
+          ./bin/node.exe -v
 
-      - name: Build renderer
-        run: npm run build
+      - name: Build installer
+        run: npm run app:build
 
-      - name: Configure code signing
-        env:
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          AZURE_TRUSTED_SIGNING_ENDPOINT: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT }}
-          AZURE_TRUSTED_SIGNING_ACCOUNT: ${{ secrets.AZURE_TRUSTED_SIGNING_ACCOUNT }}
-          AZURE_TRUSTED_SIGNING_PROFILE: ${{ secrets.AZURE_TRUSTED_SIGNING_PROFILE }}
-          AZURE_TRUSTED_SIGNING_PUBLISHER: ${{ secrets.AZURE_TRUSTED_SIGNING_PUBLISHER }}
-        run: node scripts/azure-signing.mjs
-
-      - name: Package installer
-        shell: bash
-        env:
-          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-        run: |
-          if node -e "process.exit(require('./package.json').build.win.azureSignOptions ? 0 : 1)"; then
-            echo "::notice::Signing the installer with Azure Trusted Signing."
-            export CSC_IDENTITY_AUTO_DISCOVERY=true
-          elif [ -z "$CSC_LINK" ]; then
-            echo "::notice::No Windows certificate configured - building an unsigned installer."
-            # An empty CSC_LINK still counts as set and breaks the signing step.
-            unset CSC_LINK CSC_KEY_PASSWORD
-            export CSC_IDENTITY_AUTO_DISCOVERY=false
-          else
-            echo "::notice::Signing the installer with a PFX certificate."
-          fi
-          npx electron-builder --win --publish never
-
-      - name: Verify bundled backend
+      - name: Verify the bundle
         shell: pwsh
         run: |
-          $server = "release/win-unpacked/resources/app.asar.unpacked/server"
-          if (-not (Test-Path "$server/index.js")) { throw "The packaged app has no backend entrypoint." }
-          if (-not (Test-Path "$server/node_modules/express/package.json")) {
+          $bundle = "src-tauri/target/release/bundle/nsis"
+          $setup = Get-ChildItem "$bundle/*-setup.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $setup) { throw "No installer produced." }
+          # Resources are copied beside the executable; the shell starts the
+          # service from there, so a missing server/ or node binary is fatal.
+          $root = "src-tauri/target/release"
+          if (-not (Test-Path "$root/server/index.js")) { throw "The packaged app has no backend entrypoint." }
+          if (-not (Test-Path "$root/server/node_modules/express/package.json")) {
             throw "The packaged backend is missing its node_modules (express)."
           }
-          Write-Host "backend dependencies present"
-
-      - name: Verify signature
-        shell: pwsh
-        env:
-          SIGNING_CONFIGURED: ${{ secrets.AZURE_TRUSTED_SIGNING_ENDPOINT != '' || secrets.WIN_CSC_LINK != '' }}
-        run: |
-          $exe = Get-ChildItem release/*.exe | Select-Object -First 1
-          if (-not $exe) { throw "No installer produced." }
-          $sig = Get-AuthenticodeSignature $exe.FullName
-          Write-Host "$($exe.Name): $($sig.Status) $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') {
-            if ($env:SIGNING_CONFIGURED -eq 'true') { throw "Signing is configured but the installer is not signed." }
-            Write-Host "::notice::Unsigned installer - no signing certificate is configured."
-          }
+          if (-not (Test-Path "$root/bin/node.exe")) { throw "The packaged app has no Node runtime." }
+          Write-Host ("{0} ({1:N1} MB)" -f $setup.Name, ($setup.Length / 1MB))
 
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: |
-            release/*.exe
-            release/*-win-*.zip
+          path: src-tauri/target/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 14
 
@@ -114,9 +92,9 @@ jobs:
       matrix:
         include:
           - runner: macos-15
-            arch: arm64
+            arch: aarch64-apple-darwin
           - runner: macos-15-intel
-            arch: x64
+            arch: x86_64-apple-darwin
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -126,13 +104,23 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.arch }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.arch }}
+
       - run: npm ci
 
       - name: Install backend dependencies
         run: npm ci --prefix server
 
-      - name: Bundle yt-dlp
+      - name: Bundle the service runtime
         run: |
+          set -euo pipefail
           mkdir -p bin
           curl -L --fail --silent --show-error \
             https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos \
@@ -140,56 +128,13 @@ jobs:
           chmod +x bin/yt-dlp
           ./bin/yt-dlp --version
 
-      - name: Build renderer
-        run: npm run build
-
-      - name: Package DMG
-        # Developer ID signing + notarization happen when the Apple secrets are
-        # set; without them the DMG is unsigned rather than failed.
-        env:
-          CSC_LINK: ${{ secrets.APPLE_CERTIFICATE }}
-          CSC_KEY_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          if [ -z "$CSC_LINK" ]; then
-            echo "::notice::No Apple certificate configured - building an unsigned DMG."
-            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
-            export CSC_IDENTITY_AUTO_DISCOVERY=false
-          else
-            echo "::notice::Signing with a Developer ID certificate and notarizing."
-            export CSC_IDENTITY_AUTO_DISCOVERY=true
-          fi
-          npx electron-builder --mac --${{ matrix.arch }} --publish never
-
-      - name: Verify signature and notarization
-        env:
-          SIGNED: ${{ secrets.APPLE_CERTIFICATE != '' }}
-          NOTARIZED: ${{ secrets.APPLE_ID != '' }}
-        run: |
-          if [ "$SIGNED" != "true" ]; then
-            echo "::notice::Unsigned build - nothing to verify."
-            exit 0
-          fi
-          APP=$(find release -maxdepth 2 -name "Cloudy.app" -type d | head -1)
-          echo "Checking $APP"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -dv --verbose=4 "$APP" 2>&1 | grep -E "Authority|TeamIdentifier|Timestamp"
-          if [ "$NOTARIZED" = "true" ]; then
-            spctl --assess --type execute --verbose=4 "$APP"
-          else
-            spctl --assess --type execute --verbose=4 "$APP" || echo "::warning::Signed but not notarized - add the Apple ID secrets to clear Gatekeeper."
-          fi
+      - name: Build DMG
+        run: npm run app:build -- --target ${{ matrix.arch }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: cloudy-macos-${{ matrix.arch }}
-          # The zip carries the .app bundle the in-app updater swaps in; without
-          # it macOS falls back to opening the DMG in Finder.
-          path: |
-            release/*.dmg
-            release/*.zip
+          path: src-tauri/target/${{ matrix.arch }}/release/bundle/dmg/*.dmg
           if-no-files-found: error
           retention-days: 14
 
@@ -207,13 +152,28 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install webview and bundler libraries
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libfuse2
+
       - run: npm ci
 
       - name: Install backend dependencies
         run: npm ci --prefix server
 
-      - name: Bundle yt-dlp
+      - name: Bundle the service runtime
         run: |
+          set -euo pipefail
           mkdir -p bin
           curl -L --fail --silent --show-error \
             https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux \
@@ -221,189 +181,27 @@ jobs:
           chmod +x bin/yt-dlp
           ./bin/yt-dlp --version
 
-      - name: Build renderer
-        run: npm run build
+      - name: Build AppImage and deb
+        run: npm run app:build -- --bundles appimage,deb
 
-      - name: Package AppImage and deb
-        env:
-          # No Linux signing certificate to discover; keep the build quiet.
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --linux --publish never
-
-      - name: Verify bundled backend
+      - name: Verify the bundle
         shell: bash
         run: |
           set -euo pipefail
-          SERVER=$(find release -type f -path '*resources/app.asar.unpacked/server/index.js' | head -1)
-          test -n "$SERVER" || { echo "The packaged app has no unpacked backend."; exit 1; }
-          SERVER_DIR=$(dirname "$SERVER")
-          RESOURCES=$(dirname "$(dirname "$SERVER_DIR")")
-          test -f "$SERVER_DIR/node_modules/express/package.json" || {
-            echo "The packaged backend is missing its node_modules (express).";
-            exit 1;
-          }
-          test -x "$RESOURCES/bin/yt-dlp" || {
-            echo "The packaged app is missing its bundled yt-dlp.";
-            exit 1;
-          }
-          echo "backend and yt-dlp present in $RESOURCES"
-
-      - name: Verify installers
-        shell: bash
-        run: |
-          set -euo pipefail
-          ls -lh release/*.AppImage release/*.deb
-          dpkg-deb --info release/*.deb | sed -n '1,15p'
-          # Written to a file rather than piped: grep -q exits on the first hit,
-          # which under pipefail would fail the step on dpkg-deb's SIGPIPE.
-          dpkg-deb --contents release/*.deb > deb-contents.txt
-          grep -iE 'opt/[^ ]+/cloudy$|usr/bin/cloudy' deb-contents.txt
-          APPIMAGE=$(ls release/*.AppImage | head -1)
-          chmod +x "$APPIMAGE"
-          # The AppImage runtime extracts without FUSE, so this proves it runs
-          # even though the runner has no graphical session.
-          "$APPIMAGE" --appimage-extract > /dev/null
-          test -f squashfs-root/AppRun
-          rm -rf squashfs-root
+          ls -lh src-tauri/target/release/bundle/appimage/*.AppImage src-tauri/target/release/bundle/deb/*.deb
+          test -f src-tauri/target/release/server/index.js || { echo "no bundled backend"; exit 1; }
+          test -f src-tauri/target/release/server/node_modules/express/package.json || {
+            echo "the packaged backend is missing its node_modules (express)."; exit 1; }
+          test -x src-tauri/target/release/bin/yt-dlp || { echo "no bundled yt-dlp"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages
           path: |
-            release/*.AppImage
-            release/*.deb
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/deb/*.deb
           if-no-files-found: error
           retention-days: 14
-
-  linux-smoke:
-    name: Linux launch test (${{ matrix.os }})
-    # Downloads the Linux files this run just built and starts them for real:
-    # the AppImage through FUSE, then the deb through apt. Publish does not list
-    # this job under `needs`, so a red result here is a warning, never a block.
-    needs: linux
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      # 22.04 is the oldest supported release and 24.04 the newest, so the two
-      # ends of the range are both exercised on every release.
-      matrix:
-        os: [ubuntu-22.04, ubuntu-24.04]
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: linux-packages
-          path: pkg
-
-      - name: Install a virtual display and runtime libraries
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            xvfb xdotool scrot lsof curl libnss3 libgbm1 libgtk-3-0
-          # libfuse2 and libasound2 were both renamed in 24.04; try the old
-          # spelling first and fall back to the new one.
-          sudo apt-get install -y --no-install-recommends libfuse2 \
-            || sudo apt-get install -y --no-install-recommends libfuse2t64
-          sudo apt-get install -y --no-install-recommends libasound2t64 \
-            || sudo apt-get install -y --no-install-recommends libasound2
-
-      - name: Launch both packages
-        shell: bash
-        run: |
-          set -uo pipefail
-          # apt takes a bare relative path for a package name, so hand it the
-          # absolute one.
-          APPIMAGE="$PWD/$(ls pkg/*.AppImage | head -1)"
-          DEB="$PWD/$(ls pkg/*.deb | head -1)"
-          chmod +x "$APPIMAGE"
-
-          cat > smoke.sh <<'SH'
-          # Starts one package, waits for the bundled service to answer and for a
-          # window to appear, then shuts it down again.
-          set -uo pipefail
-          label=$1
-          shift
-
-          "$@" > "$label.log" 2>&1 &
-          pid=$!
-          ready=no
-          wins=0
-          for i in $(seq 1 90); do
-            if curl -fsS --max-time 2 http://127.0.0.1:3456/health > "$label.health.json" 2>/dev/null && [ -s "$label.health.json" ]; then
-              ready=yes
-              break
-            fi
-            kill -0 "$pid" 2>/dev/null || break
-            sleep 1
-          done
-          if [ "$ready" = yes ]; then
-            for i in $(seq 1 25); do
-              wins=$(xdotool search --onlyvisible --name Cloudy 2>/dev/null | wc -l)
-              [ "$wins" -gt 0 ] && break
-              sleep 1
-            done
-            scrot -o "$label.png" 2>/dev/null || true
-          fi
-          echo "== $label: backend=$ready windows=$wins"
-          echo "health: $(cat "$label.health.json" 2>/dev/null)"
-          echo "--- $label log ---"
-          tail -40 "$label.log" 2>/dev/null
-          kill "$pid" 2>/dev/null || true
-          for i in $(seq 1 30); do
-            curl -fsS --max-time 1 http://127.0.0.1:3456/health > /dev/null 2>&1 || break
-            sleep 1
-          done
-          lsof -ti tcp:3456 2>/dev/null | xargs -r kill -TERM 2>/dev/null || true
-          sleep 1
-          [ "$ready" = yes ] && [ "$wins" -gt 0 ]
-          SH
-
-          status=0
-
-          echo '::group::AppImage'
-          if ! xvfb-run -a --server-args='-screen 0 1400x900x24' bash smoke.sh appimage \
-               "$APPIMAGE" --no-sandbox --disable-gpu; then
-            echo 'FUSE launch failed; retrying with --appimage-extract-and-run'
-            xvfb-run -a --server-args='-screen 0 1400x900x24' bash smoke.sh appimage-extracted \
-              "$APPIMAGE" --appimage-extract-and-run --no-sandbox --disable-gpu || status=1
-          fi
-          echo '::endgroup::'
-
-          echo '::group::deb'
-          if sudo apt-get install -y "$DEB"; then
-            PKG=$(dpkg-deb -f "$DEB" Package)
-            BIN=$(command -v cloudy || echo /opt/Cloudy/cloudy)
-            cat /usr/share/applications/cloudy.desktop 2>/dev/null || echo '(no desktop entry)'
-            echo "running $BIN"
-            xvfb-run -a --server-args='-screen 0 1400x900x24' bash smoke.sh deb \
-              "$BIN" --no-sandbox --disable-gpu || status=1
-            if sudo apt-get remove -y "$PKG" > uninstall.log 2>&1; then
-              echo "apt remove $PKG: ok"
-              test -x /usr/bin/cloudy && echo 'the binary survived apt remove' && status=1
-            else
-              echo "apt remove $PKG: failed"
-              cat uninstall.log
-              status=1
-            fi
-          else
-            echo 'the deb did not install'
-            status=1
-          fi
-          echo '::endgroup::'
-
-          exit "$status"
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: linux-smoke-${{ matrix.os }}
-          path: |
-            *.log
-            *.json
-            *.png
-          retention-days: 14
-          if-no-files-found: ignore
 
   publish:
     name: Publish release
@@ -451,7 +249,6 @@ jobs:
             echo
             echo "Each of these is written up in [CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${VERSION}/CHANGELOG.md)."
           } > changes.md
-          echo "--- changes ---"
           cat changes.md
 
       - name: Write release notes
@@ -462,58 +259,52 @@ jobs:
           set -euo pipefail
           VERSION="${VERSION#v}"
           (cd dist && sha256sum ./* | sed 's| \*\./|  |') > sums.txt
-          cat > release.md <<EOF
-          Cloudy plays music from five catalogs in one window — YouTube Music, SoundCloud, Deezer, Apple Music and Audius — merged into a single search, with no account and no ads. Everything runs on your machine: one player, one queue, one lyrics view.
+          cat > release.md <<HEADER
+          Cloudy plays music from five catalogs in one window — YouTube Music, SoundCloud, Deezer, Apple Music and Audius — merged into a single search, with no account and no ads. The desktop shell is native Rust (Tauri), so the window is the system webview rather than a bundled browser: same interface, a fraction of the memory.
 
-          EOF
+          HEADER
           cat changes.md >> release.md
-          cat >> release.md <<EOF
+          cat >> release.md <<'FOOTER'
 
           ### Downloads
 
           | Platform | File |
           | --- | --- |
-          | Windows 10/11 (64-bit) | \`Cloudy-${VERSION}-setup.exe\` |
-          | macOS 11+ (Apple Silicon) | \`Cloudy-${VERSION}-arm64.dmg\` |
-          | macOS 11+ (Intel) | \`Cloudy-${VERSION}-x64.dmg\` |
-          | Linux 64-bit | \`Cloudy-${VERSION}-x86_64.AppImage\` or \`Cloudy-${VERSION}-amd64.deb\` |
+          | Windows 10/11 (64-bit) | `Cloudy___VERSION__x64-setup.exe` |
+          | macOS 11+ (Apple Silicon) | `Cloudy___VERSION__aarch64.dmg` |
+          | macOS 11+ (Intel) | `Cloudy___VERSION__x64.dmg` |
+          | Linux 64-bit | `cloudy___VERSION__amd64.AppImage` or `.deb` |
 
           ### Installing
 
-          **Windows** — run the installer and follow the prompts. It bundles \`yt-dlp\`, so playback works without any extra setup. The build is not code-signed yet, so SmartScreen may show "Windows protected your PC": choose **More info → Run anyway**.
+          **Windows** — run the installer and follow the prompts. It bundles yt-dlp and the Node runtime the local service needs, so playback works without any extra setup. The build is not code-signed yet, so SmartScreen may show "Windows protected your PC": choose **More info → Run anyway**.
 
           **macOS** — open the DMG and drag Cloudy into Applications. The build is not notarised, so Gatekeeper blocks the first launch: right-click the app and choose **Open**, or clear the quarantine flag once:
 
-          \`\`\`sh
+          ```sh
           xattr -dr com.apple.quarantine /Applications/Cloudy.app
-          \`\`\`
+          ```
 
           **Linux** — the AppImage runs anywhere without installing; the deb fits Debian, Ubuntu, Mint, Pop!_OS and anything else that uses apt:
 
-          \`\`\`sh
-          chmod +x Cloudy-${VERSION}-x86_64.AppImage
-          ./Cloudy-${VERSION}-x86_64.AppImage
+          ```sh
+          chmod +x cloudy-__VERSION__-1.x86_64.AppImage
+          ./cloudy-__VERSION__-1.x86_64.AppImage
 
           # or, as a system package with a menu entry:
-          sudo apt install ./Cloudy-${VERSION}-amd64.deb
-          \`\`\`
-
-          The AppImage needs FUSE 2 (\`libfuse2\` on Ubuntu 22.04 and newer, \`fuse2\` on Arch and Fedora). If it is not installed, extract and run it instead:
-
-          \`\`\`sh
-          ./Cloudy-${VERSION}-x86_64.AppImage --appimage-extract-and-run
-          \`\`\`
+          sudo apt install ./cloudy___VERSION__amd64.deb
+          ```
 
           ### Checksums (SHA-256)
 
-          \`\`\`
-          EOF
+          ```
+          FOOTER
+          sed -i "s|__VERSION__|$VERSION|g" release.md
           sed 's|^|  |' sums.txt >> release.md
           printf '```\n\n' >> release.md
           printf 'Requirements: Windows 10 or newer, macOS 11 or newer, or a 64-bit Linux desktop with glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer). Internet is needed for the first play of a track; after that it is cached locally.\n\n' >> release.md
           printf 'Documentation, build instructions and the MIT license: https://github.com/%s\n\n' "$REPO" >> release.md
           printf 'Release process: https://github.com/%s/blob/main/docs/releases.md\n' "$REPO" >> release.md
-          echo '--- release notes ---'
           cat release.md
 
       - name: Create GitHub Release

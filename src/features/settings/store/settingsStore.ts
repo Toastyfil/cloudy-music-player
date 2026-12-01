@@ -156,6 +156,12 @@ interface SettingsState {
   eqPreset: string;
   preampDb: number;
   tempo: number;
+  /** Pitch offset in semitones, −12…+12. Moves the rate with it. */
+  pitch: number;
+  /** Vinyl style: the speed slider bends the pitch as well. */
+  linkSpeedPitch: boolean;
+  /** Keep speed and pitch when the next track starts. */
+  keepTuning: boolean;
   /** Tint the whole UI from the current cover's dominant hue. */
   dynamicColor: boolean;
   /** −1 left … 1 right. */
@@ -364,6 +370,11 @@ interface SettingsState {
   applyEqPreset: (id: string) => void;
   setPreamp: (db: number) => void;
   setTempo: (rate: number) => void;
+  setPitch: (semitones: number) => void;
+  setLinkSpeedPitch: (on: boolean) => void;
+  setKeepTuning: (on: boolean) => void;
+  /** Back to normal speed at the start of a track. */
+  resetTuning: () => void;
   setDynamicColor: (on: boolean) => void;
   setPan: (value: number) => void;
   setMono: (on: boolean) => void;
@@ -482,6 +493,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   eqPreset: 'flat',
   preampDb: 0,
   tempo: 1,
+  pitch: 0,
+  linkSpeedPitch: false,
+  keepTuning: false,
   dynamicColor: true,
   pan: 0,
   mono: false,
@@ -603,6 +617,21 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       }
       if (typeof stored.preampDb === 'number') next.preampDb = stored.preampDb;
       if (typeof stored.tempo === 'number') next.tempo = Math.min(2, Math.max(0.5, stored.tempo));
+      if (typeof stored.pitch === 'number') next.pitch = Math.min(12, Math.max(-12, stored.pitch));
+      if (typeof stored.linkSpeedPitch === 'boolean') next.linkSpeedPitch = stored.linkSpeedPitch;
+      if (typeof stored.keepTuning === 'boolean') next.keepTuning = stored.keepTuning;
+      // Speed and pitch are a per-track tweak by default. Builds before this one
+      // always carried them into the next song, so reset that once.
+      if (stored.tuningPerTrack !== true) {
+        next.keepTuning = false;
+        persistKey('keepTuning', false);
+        persistKey('tuningPerTrack', true);
+      }
+      if (!next.keepTuning) {
+        // Nothing carries over a restart either: the next launch starts clean.
+        next.tempo = 1;
+        next.pitch = 0;
+      }
       if (typeof stored.dynamicColor === 'boolean') next.dynamicColor = stored.dynamicColor;
       if (typeof stored.logoVariant === 'string') next.logoVariant = stored.logoVariant;
       if (typeof stored.pan === 'number') next.pan = Math.max(-1, Math.min(1, stored.pan));
@@ -753,7 +782,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       // is built on the first play.
       audioEngine.setEq(next.eqGains ?? get().eqGains);
       audioEngine.setPreampDb(next.preampDb ?? get().preampDb);
-      audioEngine.setTempo(next.tempo ?? get().tempo);
+      audioEngine.setTuning({
+        speed: next.tempo ?? get().tempo,
+        pitch: next.pitch ?? get().pitch,
+        link: next.linkSpeedPitch ?? get().linkSpeedPitch,
+      });
       audioEngine.setDsp(next.dsp ?? get().dsp);
       audioEngine.setPan(next.pan ?? get().pan);
       audioEngine.setMono(next.mono ?? get().mono);
@@ -1472,9 +1505,35 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setTempo(rate) {
     const value = Math.max(0.5, Math.min(2, Math.round(rate * 100) / 100));
-    audioEngine.setTempo(value);
+    audioEngine.setTuning({ speed: value });
     set({ tempo: value });
     persistKey('tempo', value);
+  },
+
+  setPitch(semitones) {
+    const value = Math.max(-12, Math.min(12, Math.round(semitones * 10) / 10));
+    audioEngine.setTuning({ pitch: value });
+    set({ pitch: value });
+    persistKey('pitch', value);
+  },
+
+  setLinkSpeedPitch(on) {
+    audioEngine.setTuning({ link: on });
+    set({ linkSpeedPitch: on });
+    persistKey('linkSpeedPitch', on);
+  },
+
+  setKeepTuning(on) {
+    set({ keepTuning: on });
+    persistKey('keepTuning', on);
+  },
+
+  resetTuning() {
+    if (get().tempo === 1 && get().pitch === 0) return;
+    audioEngine.setTuning({ speed: 1, pitch: 0 });
+    set({ tempo: 1, pitch: 0 });
+    persistKey('tempo', 1);
+    persistKey('pitch', 0);
   },
 
   resetAudio() {
@@ -1482,9 +1541,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const dsp = { ...DSP_DEFAULTS };
     audioEngine.setEq(eqGains);
     audioEngine.setPreampDb(0);
-    audioEngine.setTempo(1);
+    audioEngine.setTuning({ speed: 1, pitch: 0 });
     audioEngine.setDsp(dsp);
-    set({ eqGains, eqPreset: 'flat', preampDb: 0, tempo: 1, dsp, dspPreset: 'clean', fadeMs: 0 });
+    set({ eqGains, eqPreset: 'flat', preampDb: 0, tempo: 1, pitch: 0, dsp, dspPreset: 'clean', fadeMs: 0 });
     persistKey('dsp', dsp);
     persistKey('dspPreset', 'clean');
     persistKey('fadeMs', 0);
@@ -1492,5 +1551,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     persistKey('eqPreset', 'flat');
     persistKey('preampDb', 0);
     persistKey('tempo', 1);
+    persistKey('pitch', 0);
   },
 }));

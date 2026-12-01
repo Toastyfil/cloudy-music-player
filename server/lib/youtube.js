@@ -383,15 +383,18 @@ export async function getArtistPage(channelId) {
       continue;
     }
     const label = header.toLowerCase();
-    if (label.includes('album')) {
+    if (label.includes('album') || label.includes('single') || label.includes('ep')) {
+      const bucket = label.includes('album') ? albums : singles;
       for (const item of contents) {
         const album = toAlbum(item);
-        if (album && isStudioTitle(album.title)) albums.push(album);
-      }
-    } else if (label.includes('single') || label.includes('ep')) {
-      for (const item of contents) {
-        const album = toAlbum(item);
-        if (album && isStudioTitle(album.title)) singles.push(album);
+        if (!album) continue;
+        // A release row on the artist's own page carries no artist of its own — its
+        // subtitle is just the year or "Single" — so the page supplies it.
+        if (name) {
+          album.artist = name;
+          album.artists = [{ id: channelId, name }];
+        }
+        if (isStudioTitle(album.title)) bucket.push(album);
       }
     } else if (label.includes('fans') || label.includes('similar') || label.includes('related')) {
       for (const item of contents) {

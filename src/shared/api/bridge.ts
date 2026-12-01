@@ -89,11 +89,17 @@ export interface Bridge {
     update(payload: unknown): Promise<{ ok: boolean; reason?: string }>;
     clear(): Promise<{ ok: boolean }>;
     setEnabled(value: boolean): Promise<{ ok: boolean; enabled?: boolean }>;
-    status(): Promise<{ configured: boolean; connected: boolean; enabled: boolean; reason: string }>;
+    status(): Promise<{ configured: boolean; connected: boolean; enabled: boolean; reason: string; clientId: string }>;
+    /** Persist the Discord application id and reconnect presence with it. */
+    setClientId(
+      clientId: string,
+    ): Promise<{ configured: boolean; connected: boolean; enabled: boolean; reason: string; clientId: string }>;
   };
   shell: { openExternal(url: string): Promise<unknown> };
   app: {
     info(): Promise<{ version: string; platform: string; apiOrigin: string; userData: string }>;
+    /** Where the bundled service is listening; resolves before it is ready. */
+    apiOrigin(): Promise<string>;
     dbStats(): Promise<{ tracks: number; playlists: number }>;
     openDataFolder(): Promise<unknown>;
     thumbar(playing: boolean): Promise<unknown>;
@@ -389,7 +395,8 @@ const browserBridge: Bridge = {
     update: async () => ({ ok: false, reason: 'browser' }),
     clear: async () => ({ ok: true }),
     setEnabled: async (value: boolean) => ({ ok: true, enabled: value }),
-    status: async () => ({ configured: false, connected: false, enabled: false, reason: 'browser' }),
+    status: async () => ({ configured: false, connected: false, enabled: false, reason: 'browser', clientId: '' }),
+    setClientId: async () => ({ configured: false, connected: false, enabled: false, reason: 'browser', clientId: '' }),
   },
   shell: {
     openExternal: async (url: string) => {
@@ -410,7 +417,8 @@ const browserBridge: Bridge = {
     },
   },
   app: {
-    info: async () => ({ version: '1.1.1', platform: 'browser', apiOrigin: 'http://127.0.0.1:3456', userData: 'browser' }),
+    info: async () => ({ version: '1.1.1', platform: 'browser', apiOrigin: '/api', userData: 'browser' }),
+    apiOrigin: async () => '/api',
     dbStats: async () => ({ tracks: read<unknown[]>('library', []).length, playlists: read<unknown[]>('playlists', []).length }),
     openDataFolder: async () => false,
     thumbar: async () => false,

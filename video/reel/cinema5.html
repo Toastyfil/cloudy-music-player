@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cloudy — replica 6</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../../dist/assets/inter-latin-wght-normal-Dx4kXJAl.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: block;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1024px; height: 576px; overflow: hidden; background: #080708; }
+  body { font-family: 'Inter', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #stage { position: relative; width: 1024px; height: 576px; overflow: hidden; background: #080708; }
+  :root { --accent: #ff4d17; --label: #ff5a24; }
+  img { display: block; }
+
+  #glow { position: absolute; inset: 0; opacity: 0;
+    background:
+      radial-gradient(46% 58% at 22% 30%, rgba(255,64,24,.30), transparent 68%),
+      radial-gradient(40% 50% at 78% 66%, rgba(255,96,32,.16), transparent 70%); }
+  #vig { position: absolute; inset: 0; background: radial-gradient(80% 80% at 50% 46%, rgba(0,0,0,.15), rgba(0,0,0,.75)); }
+
+  .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; letter-spacing: .38em;
+    text-transform: uppercase; color: var(--label); }
+
+  /* app footage */
+  #screen { position: absolute; inset: 0; z-index: 2; opacity: 0; overflow: hidden; background: #000; }
+  #screen img { width: 1024px; height: 576px; object-fit: cover; }
+  #shade { position: absolute; inset: 0; background:
+      linear-gradient(rgba(8,7,8,.88), rgba(8,7,8,.28) 34%, rgba(8,7,8,.08) 68%, rgba(8,7,8,.7)); }
+
+  /* deck card */
+  #card { position: absolute; left: 82px; top: 60px; width: 860px; height: 452px; border-radius: 10px;
+    background: linear-gradient(168deg, #0d0c0d, #0a0909 60%, #0b0a0a); opacity: 0;
+    box-shadow: 0 44px 90px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.07), 0 0 140px rgba(255,70,20,.06); }
+  #card .inside { position: absolute; inset: 0; padding: 44px 48px; }
+  #card .num { position: absolute; right: 44px; top: 42px; font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12px; letter-spacing: .16em; color: #6f6e70; }
+  #card .label { display: flex; align-items: center; gap: 12px; }
+  #card .label i { display: block; width: 26px; height: 1px; background: var(--accent); }
+  #card .big { position: absolute; left: 48px; bottom: 46px; font-size: 58px; font-weight: 800;
+    letter-spacing: -0.045em; line-height: .98; max-width: 640px; }
+  #card .big em { font-style: normal; color: var(--accent); }
+  #card .artmark { position: absolute; left: 48px; top: 150px; width: 108px; height: 108px; fill: #fff; }
+
+  /* scene 1 */
+  #s1 { position: absolute; inset: 0; z-index: 5; opacity: 0; text-align: center; }
+  #s1 .kicker { position: absolute; left: 0; right: 0; top: 118px; }
+  #s1 .icons { position: absolute; left: 0; right: 0; top: 166px; display: flex; flex-wrap: wrap;
+    justify-content: center; gap: 20px; width: 620px; margin: 0 auto; }
+  #s1 .icons div { width: 74px; height: 74px; border-radius: 18px; overflow: hidden; opacity: 0; }
+  #s1 .icons svg { width: 100%; height: 100%; }
+  #s1 .ads { position: absolute; left: 0; right: 0; top: 400px; font-size: 15px; }
+
+  /* scene 2 */
+  #s2 { position: absolute; inset: 0; z-index: 5; opacity: 0; text-align: center; }
+  #s2 .brandrow { position: absolute; left: 0; right: 0; top: 132px; display: flex; align-items: center; justify-content: center; gap: 20px; }
+  #s2 .brandrow svg { width: 78px; height: 78px; fill: #fff; }
+  #s2 .brandrow b { font-size: 92px; font-weight: 800; letter-spacing: -0.055em; }
+  #s2 .mogged { position: absolute; left: 0; right: 0; top: 240px; font-size: 68px; font-weight: 800; letter-spacing: -0.045em; color: var(--accent); }
+  #s2 .row { position: absolute; left: 0; right: 0; top: 350px; display: flex; justify-content: center; gap: 30px; opacity: .7; }
+  #s2 .row div { position: relative; width: 46px; height: 46px; }
+  #s2 .row svg { width: 100%; height: 100%; }
+  #s2 .row i { position: absolute; left: -6px; right: -6px; top: 21px; height: 4px; border-radius: 3px;
+    background: var(--accent); transform: rotate(-38deg); box-shadow: 0 0 12px rgba(255,77,23,.7); }
+
+  /* captions over footage */
+  .cap { position: absolute; left: 0; right: 0; z-index: 6; text-align: center; opacity: 0; }
+  .cap .l { display: block; font-size: 31px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1;
+    text-shadow: 0 4px 26px rgba(0,0,0,.95); }
+  .cap .l.acc { color: var(--accent); }
+
+  /* end */
+  #end { position: absolute; inset: 0; z-index: 5; opacity: 0; }
+  #end .brandrow { position: absolute; left: 86px; top: 214px; display: flex; align-items: center; gap: 18px; }
+  #end .brandrow svg { width: 74px; height: 74px; fill: #fff; }
+  #end .brandrow b { font-size: 86px; font-weight: 800; letter-spacing: -0.055em; }
+  #end .url { position: absolute; left: 94px; top: 318px; font-size: 26px; font-weight: 600; color: var(--accent);
+    letter-spacing: -.02em; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #end .tail { position: absolute; left: 94px; top: 372px; display: flex; flex-direction: column; gap: 8px;
+    font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  #end .tail span { opacity: 0; }
+  #end .tail span.acc { color: var(--accent); }
+
+  #chrome { position: absolute; right: 18px; bottom: 14px; text-align: right; z-index: 9; text-shadow: 0 1px 10px rgba(0,0,0,.9); }
+  #chrome .top { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+  #chrome .logo { width: 30px; height: 30px; border-radius: 8px; overflow: hidden; }
+  #chrome .logo img { width: 100%; height: 100%; }
+  #chrome b { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+  #chrome i { display: block; font-style: normal; font-size: 12.5px; color: #d5d3d5; margin: 2px 0 0 0; }
+
+  #grain { position: absolute; inset: 0; z-index: 10; opacity: .055; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='150' height='150' filter='url(%23n)'/%3E%3C/svg%3E"); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+  <div id="vig"></div>
+
+  <div id="screen"><img id="shot" alt="" /><div id="shade"></div></div>
+
+  <div id="card">
+    <div class="inside">
+      <div class="num" id="num">02/07</div>
+      <div class="label"><i></i><span class="mono" id="label">IMPORT</span></div>
+      <svg class="artmark" id="artmark" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+      <div class="big" id="big">bring your<br /><em>playlists.</em></div>
+    </div>
+  </div>
+
+  <section id="s1">
+    <div class="kicker mono">Every streaming app:</div>
+    <div class="icons" id="allapps"></div>
+    <div class="ads mono">Ads.</div>
+  </section>
+
+  <section id="s2">
+    <div class="brandrow">
+      <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+      <b>cloudy</b>
+    </div>
+    <div class="mogged">mogged.</div>
+    <div class="row">
+      <div><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.6" fill="#1ed760"/></svg><i></i></div>
+      <div><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#ff7700"/></svg><i></i></div>
+      <div><svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.6" fill="#fa2d48"/></svg><i></i></div>
+      <div><svg viewBox="0 0 24 24"><rect x="1" y="4.6" width="22" height="14.8" rx="4.6" fill="#ff0033"/></svg><i></i></div>
+      <div><svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" fill="#fff"/></svg></div>
+    </div>
+  </section>
+
+  <div class="cap" id="capA" style="top:10px"><span class="l">synced lyrics.</span><span class="l acc">every word.</span></div>
+  <div class="cap" id="capB" style="top:10px"><span class="l">paste a link.</span><span class="l acc">keep your playlists.</span></div>
+  <div class="cap" id="capC" style="top:10px"><span class="l">make it</span><span class="l acc">yours.</span></div>
+
+  <section id="end">
+    <div class="brandrow">
+      <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+      <b>cloudy</b>
+    </div>
+    <div class="url">github.com/Toastyfil</div>
+    <div class="tail">
+      <span id="t1">free. no viruses.</span>
+      <span id="t2">no telemetry.</span>
+      <span id="t3" class="acc">open source.</span>
+    </div>
+  </section>
+
+  <div id="chrome">
+    <div class="top"><div class="logo"><img src="icon.png" alt="" /></div><b>Cloudy</b></div>
+    <i>@cloudy</i>
+  </div>
+  <div id="grain"></div>
+</div>
+
+<script>
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const easeOutQuint = (x) => 1 - Math.pow(1 - clamp(x), 5);
+const easeInOut = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const el = (id) => document.getElementById(id);
+
+const I = {
+  spotify: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.6" fill="#1ed760"/><path d="M6.7 9.3c3.4-.9 6.8-.5 9.5 1.2M7.2 12.5c2.8-.6 5.5-.3 7.9 1.1M7.7 15.5c2.2-.5 4.3-.2 6.2.9" stroke="#06341c" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg>',
+  apple: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.6" fill="#fa2d48"/><path d="M16.6 6.4 10.6 8v7.4a2.5 2.5 0 1 1-2.5-2.5c.3 0 .6 0 .9.1V5.8l8.2-1.7v8.3a2.5 2.5 0 1 1-2.5-2.5c.3 0 .6 0 .9.1Z" fill="#fff"/></svg>',
+  youtube: '<svg viewBox="0 0 24 24"><rect x="1" y="4.6" width="22" height="14.8" rx="4.6" fill="#ff0033"/><path d="M10 8.6 16.3 12 10 15.4Z" fill="#fff"/></svg>',
+  soundcloud: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#ff7700"/><path d="M3.4 16.4h1M6 14.4v3.4M8.4 12.2v5.6M10.8 15v2.8M13.2 17.2h6.6a3 3 0 0 0 .2-6 4.7 4.7 0 0 0-7.3-2.9" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  tidal: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#08080a"/><path d="M5.6 8.6 8 11l-2.4 2.4L3.2 11Zm5.4 0L13.4 11 11 13.4 8.6 11Zm5.4 0L18.8 11l-2.4 2.4L14 11ZM11 14l2.4 2.4L11 18.8 8.6 16.4Z" fill="#fff"/></svg>',
+  deezer: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#111"/><path d="M4 16.6h3v2.6H4Zm4.3-3.2h3v5.8h-3Zm4.3-3.2h3v9h-3Zm4.4-3.1h3v12.1h-3Z" fill="#a238ff"/></svg>',
+  audius: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#f2f2f4"/><path d="M12 19.4c-4.7-2.8-6.6-5.6-6.6-8.2A3.5 3.5 0 0 1 12 9a3.5 3.5 0 0 1 6.6 2.2c0 2.6-1.9 5.4-6.6 8.2Z" fill="#8f7bf7"/></svg>',
+  amazon: '<svg viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#0b1a2b"/><path d="M12.6 15.4c-2.1.9-4.6.4-6.1-.7" stroke="#25c1f5" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M6.3 15.7c3.4 1.9 7.9 1.5 10.8-.4" stroke="#25c1f5" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M9 6.9h1.9l1 2.4 1.1-2.4h1.8l-1.9 4.4h-1.8L9 6.9Z" fill="#fff"/></svg>',
+};
+const APPS = ['spotify', 'apple', 'youtube', 'soundcloud', 'tidal', 'deezer', 'audius', 'amazon'];
+const allapps = el('allapps');
+APPS.forEach((key) => {
+  const node = document.createElement('div');
+  node.innerHTML = I[key];
+  allapps.appendChild(node);
+});
+
+const shot = el('shot');
+let loaded = -1;
+window.setFrame = (index) => {
+  if (index === loaded) return Promise.resolve();
+  loaded = index;
+  const src = `pickG/f${String(index).padStart(4, '0')}.jpg`;
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => { shot.src = image.src; resolve(); };
+    image.onerror = () => resolve();
+    image.src = src;
+  });
+};
+
+const COPY = [
+  { num: '02/07', label: 'IMPORT', big: 'bring your<br /><em>playlists.</em>', mark: 'ghost' },
+  { num: '07/07', label: 'CLOUDY', big: 'all your music.<br /><em>one app.</em>', mark: 'solid' },
+];
+
+function seek(t) {
+  const s1 = t < 4.0;
+  const s2 = t >= 4.0 && t < 7.0;
+  const sA = t >= 7.0 && t < 11.0;   // fullscreen lyrics
+  const sB = t >= 11.0 && t < 14.6;  // import
+  const sC = t >= 14.6 && t < 18.0;  // library
+  const card1 = t >= 18.0 && t < 21.4;
+  const card2 = t >= 21.4 && t < 23.7;
+  const end = t >= 23.7;
+
+  const screen = el('screen');
+  const onScreen = sA || sB || sC;
+  screen.style.opacity = onScreen ? 1 : 0;
+  if (onScreen) {
+    const enter = easeOut(seg(t, sA ? 7.0 : sB ? 11.0 : 14.6, (sA ? 7.0 : sB ? 11.0 : 14.6) + 0.35));
+    screen.style.transform = `scale(${1.075 + enter * 0.005}) translateY(-14px)`;
+    screen.style.filter = `blur(${(1 - enter) * 6}px)`;
+  }
+
+  el('glow').style.opacity = s1 ? 0.9 : s2 ? 0.5 : (card1 || card2) ? 0.35 : end ? 1 : 0.3;
+  el('vig').style.opacity = 1;
+
+  // 01 — every streaming app.
+  el('s1').style.opacity = s1 ? 1 : 0;
+  el('s1').querySelector('.kicker').style.opacity = easeOut(seg(t, 0.12, 0.6));
+  el('s1').querySelectorAll('.icons div').forEach((node, index) => {
+    const e = easeOutQuint(seg(t, 0.25 + index * 0.07, 0.85 + index * 0.07));
+    node.style.opacity = e;
+    node.style.transform = `translateY(${(1 - e) * 18}px) scale(${0.9 + e * 0.1})`;
+  });
+  el('s1').querySelector('.ads').style.opacity = easeOut(seg(t, 1.2, 1.8));
+
+  // 02 — cloudy mogged.
+  el('s2').style.opacity = s2 ? 1 : 0;
+  const bIn = easeOutQuint(seg(t, 4.05, 4.65));
+  const brand = el('s2').querySelector('.brandrow');
+  brand.style.opacity = bIn;
+  brand.style.transform = `translateY(${(1 - bIn) * 16}px)`;
+  const mIn = easeOutQuint(seg(t, 4.28, 4.9));
+  const mog = el('s2').querySelector('.mogged');
+  mog.style.opacity = mIn;
+  mog.style.transform = `translateY(${(1 - mIn) * 20}px)`;
+  el('s2').querySelector('.row').style.opacity = easeOut(seg(t, 4.65, 5.2)) * 0.72;
+
+  // Captions over footage.
+  const capS = (id, a, b) => {
+    const node = el(id);
+    const enter = easeOutQuint(seg(t, a, a + 0.4));
+    const leave = 1 - easeInOut(seg(t, b - 0.26, b));
+    const vis = Math.min(enter, leave);
+    node.style.opacity = vis;
+    node.style.transform = `translateY(${(1 - enter) * 12 - (1 - leave) * 10}px)`;
+  };
+  capS('capA', 7.15, 10.9);
+  capS('capB', 11.1, 14.55);
+  capS('capC', 14.7, 17.95);
+
+  // Cards.
+  const cardNode = el('card');
+  const isCard = card1 || card2;
+  cardNode.style.opacity = isCard ? 1 : 0;
+  if (isCard) {
+    const index = card1 ? 0 : 1;
+    const copy = COPY[index];
+    el('num').textContent = copy.num;
+    el('label').textContent = copy.label;
+    el('big').innerHTML = copy.big;
+    const mark = el('artmark');
+    mark.style.opacity = copy.mark === 'solid' ? '1' : '0.07';
+    mark.style.width = copy.mark === 'solid' ? '108px' : '220px';
+    mark.style.height = copy.mark === 'solid' ? '108px' : '220px';
+    mark.style.left = copy.mark === 'solid' ? '48px' : 'auto';
+    mark.style.right = copy.mark === 'solid' ? 'auto' : '40px';
+    const a = card1 ? 18.0 : 21.4;
+    const b = card1 ? 21.4 : 23.7;
+    const enter = easeOutQuint(seg(t, a, a + 0.45));
+    const leave = 1 - easeInOut(seg(t, b - 0.28, b));
+    cardNode.style.opacity = Math.min(enter, leave);
+    cardNode.style.transform = `perspective(1600px) rotateX(3.6deg) rotateY(-1.8deg) translateY(${(1 - enter) * 16}px)`;
+    cardNode.style.filter = `blur(${(1 - enter) * 5}px)`;
+  }
+
+  // End.
+  el('end').style.opacity = end ? 1 : 0;
+  const eIn = easeOutQuint(seg(t, 23.75, 24.4));
+  const eb = el('end').querySelector('.brandrow');
+  eb.style.opacity = eIn;
+  eb.style.transform = `translateY(${(1 - eIn) * 16}px)`;
+  el('end').querySelector('.url').style.opacity = easeOut(seg(t, 24.0, 24.6));
+  ['t1', 't2', 't3'].forEach((id, i) => {
+    const e = easeOut(seg(t, 24.15 + i * 0.12, 24.65 + i * 0.12));
+    el(id).style.opacity = e;
+    el(id).style.transform = `translateY(${(1 - e) * 10}px)`;
+  });
+
+  el('chrome').style.opacity = end ? 0 : 0.95;
+}
+
+window.DURATION = 26.17;
+window.seek = seek;
+seek(0);
+</script>
+</body>
+</html>

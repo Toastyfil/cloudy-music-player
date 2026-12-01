@@ -6,6 +6,7 @@ import {
   Keyboard,
   MonitorCog,
   Palette,
+  Plug,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -45,7 +46,6 @@ import { LOCALES } from '@/shared/config/locales';
 import { useT } from '@/shared/lib/i18n';
 import { useUpdatesStore } from '@/features/updates/store/updatesStore';
 import { cn } from '@/shared/lib/cn';
-import { CloudPanel } from '@/features/cloud/ui/CloudPanel';
 
 /** English names, so typing "japanese" or "german" finds the native label. */
 const ENGLISH_NAMES = (() => {
@@ -93,6 +93,7 @@ function EffectSlider({
 type Tab =
   | 'you'
   | 'interface'
+  | 'integrations'
   | 'appearance'
   | 'banners'
   | 'tracks'
@@ -120,6 +121,7 @@ const TABS: {
 }[] = [
   { id: 'you', label: 'You', icon: UserRound },
   { id: 'interface', label: 'Interface', icon: MonitorCog },
+  { id: 'integrations', label: 'Integrations', icon: Plug },
   { id: 'appearance', key: 'appearance', icon: Palette },
   { id: 'banners', label: 'Banners', icon: ImageIcon },
   { id: 'tracks', label: 'Tracks', icon: ListMusic },
@@ -130,48 +132,6 @@ const TABS: {
   { id: 'cache', label: 'Storage', icon: Wifi },
   { id: 'about', label: 'About', icon: Info },
 ];
-
-/**
- * Presence is the one setting whose effect is invisible inside the app, so the
- * row says plainly whether Discord accepted it and why not when it did not.
- */
-function DiscordStatus({ enabled }: { enabled: boolean }) {
-  const [status, setStatus] = useState<{ configured: boolean; connected: boolean; reason: string } | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    const read = () => {
-      void bridge()
-        .presence.status()
-        .then((next) => alive && setStatus(next))
-        .catch(() => undefined);
-    };
-    read();
-    const timer = setInterval(read, 15_000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [enabled]);
-
-  if (!enabled || !status || !isElectron) return null;
-
-  if (!status.configured) {
-    return <span className="text-[11.5px] text-amber-400/90">Add CLOUDY_DISCORD_CLIENT_ID</span>;
-  }
-  if (status.connected) {
-    return (
-      <span className="flex items-center gap-1.5 text-[11.5px] text-emerald-400/90">
-        <span className="size-1.5 rounded-full bg-emerald-400" /> Connected
-      </span>
-    );
-  }
-  return (
-    <span className="text-[11.5px] text-muted">
-      {status.reason === 'discord-not-running' ? 'Discord is not running' : 'Not connected'}
-    </span>
-  );
-}
 
 function Row({
   title,
@@ -216,6 +176,157 @@ function Toggle({ value, onChange, label }: { value: boolean; onChange: (value: 
         )}
       />
     </button>
+  );
+}
+
+/**
+ * Discord is the one integration that needs something from you: an application
+ * id registered with Discord. Presence itself is invisible inside the app, so
+ * the row says plainly whether Discord accepted it, and the id lives here rather
+ * than in an environment variable.
+ */
+function DiscordIntegration() {
+  const enabled = useSettingsStore((s) => s.discordEnabled);
+  const setEnabled = useSettingsStore((s) => s.setDiscord);
+  const [status, setStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    reason: string;
+    clientId: string;
+  } | null>(null);
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  // With an id built into the app there is nothing to fill in, so the field only
+  // appears for someone who actually wants their own Discord application.
+  const [ownApp, setOwnApp] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const read = () => {
+      void bridge()
+        .presence.status()
+        .then((next) => {
+          if (!alive) return;
+          setStatus(next);
+          setClientId((current) => current ?? next.clientId ?? '');
+        })
+        .catch(() => undefined);
+    };
+    read();
+    const timer = setInterval(read, 15_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  if (!isElectron()) {
+    return (
+      <Row
+        title="Discord Rich Presence"
+        description="Shows the track, artist and cover art on your Discord profile while Cloudy plays."
+      >
+        <span className="text-[12px] text-muted">Only in the desktop app</span>
+      </Row>
+    );
+  }
+
+  const state: { text: string; tone: 'ok' | 'warn' | 'muted' } = !status
+    ? { text: 'Checking…', tone: 'muted' }
+    : !status.configured
+      ? { text: 'Add an application ID', tone: 'warn' }
+      : status.connected
+        ? { text: 'Connected', tone: 'ok' }
+        : status.reason === 'discord-not-running'
+          ? { text: 'Discord is not running', tone: 'muted' }
+          : status.reason === 'idle'
+            ? { text: 'Ready', tone: 'muted' }
+            : { text: 'Not connected', tone: 'muted' };
+
+  const draft = clientId ?? '';
+  const wantsField = ownApp ?? (status ? !status.configured : false);
+
+  async function save() {
+    setBusy(true);
+    setNote('');
+    try {
+      const next = await bridge().presence.setClientId(draft.trim());
+      setStatus(next);
+      setClientId(next.clientId);
+      setNote(
+        next.configured
+          ? 'Saved. Presence connects as soon as Discord is running.'
+          : 'Saved — presence stays off until an application ID is entered.',
+      );
+    } catch {
+      setNote('Could not save that application ID.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Row title="Discord Rich Presence" description="Show the track, artist and cover art on your Discord profile while Cloudy plays.">
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              'flex items-center gap-1.5 text-[11.5px]',
+              state.tone === 'ok' ? 'text-emerald-400/90' : state.tone === 'warn' ? 'text-amber-400/90' : 'text-muted',
+            )}
+          >
+            {state.tone === 'ok' ? <span className="size-1.5 rounded-full bg-emerald-400" /> : null}
+            {state.text}
+          </span>
+          <Toggle value={enabled} onChange={setEnabled} label="Discord presence" />
+        </div>
+      </Row>
+      {wantsField ? (
+      <Row
+        title="Discord application ID"
+        description="Discord only accepts presence from a registered application. Create one, copy its Application ID and paste it here."
+      >
+        <div className="flex items-center gap-2">
+          <input
+            value={draft}
+            onChange={(event) => setClientId(event.target.value)}
+            placeholder="Application ID"
+            aria-label="Discord application ID"
+            spellCheck={false}
+            autoComplete="off"
+            className="h-8 w-40 rounded-lg bg-surface/70 px-2.5 text-[12.5px] tabular-nums text-text outline-none placeholder:text-faint focus:ring-1 focus:ring-accent/40"
+          />
+          <Button
+            variant="ghost"
+            onClick={() => void save()}
+            disabled={busy || draft.trim() === (status?.clientId ?? '')}
+          >
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+          <Button
+            variant="subtle"
+            onClick={() => void bridge().shell.openExternal('https://discord.com/developers/applications')}
+          >
+            Get one
+          </Button>
+        </div>
+      </Row>
+      ) : (
+        <Row
+          title="Discord application"
+          description="Presence uses Cloudy's own Discord application. Point it at your own application if you would rather see that name on your profile."
+        >
+          <button
+            onClick={() => setOwnApp(true)}
+            className="text-[11.5px] text-muted underline-offset-2 hover:text-text hover:underline"
+          >
+            Use my own
+          </button>
+        </Row>
+      )}
+      {note ? <p className="mt-1 text-[11.5px] text-muted">{note}</p> : null}
+    </>
   );
 }
 
@@ -446,8 +557,6 @@ export function SettingsDialog() {
                     ))}
                   </div>
 
-                  <CloudPanel />
-
                   <h3 className="mb-3 mt-6 text-[15px] font-semibold">Backup</h3>
                   <Row
                     title="Export library (.json)"
@@ -542,6 +651,16 @@ export function SettingsDialog() {
                     </label>
                   </Row>
                   {libraryMessage ? <p className="mt-2 text-[11.5px] text-muted">{libraryMessage}</p> : null}
+                </section>
+              ) : null}
+
+              {tab === 'integrations' ? (
+                <section>
+                  <h3 className="mb-1 text-[15px] font-semibold">Integrations</h3>
+                  <p className="mb-3 text-[11.5px] leading-relaxed text-muted">
+                    Optional connections that share what you listen to. Nothing is sent anywhere until you switch one on.
+                  </p>
+                  <DiscordIntegration />
                 </section>
               ) : null}
 
@@ -1777,12 +1896,6 @@ export function SettingsDialog() {
                           {quality}
                         </button>
                       ))}
-                    </div>
-                  </Row>
-                  <Row title="Discord Rich Presence" description="Show what you're listening to on your Discord profile.">
-                    <div className="flex items-center gap-3">
-                      <DiscordStatus enabled={settings.discordEnabled} />
-                      <Toggle value={settings.discordEnabled} onChange={settings.setDiscord} label="Discord presence" />
                     </div>
                   </Row>
                   <Row title="Offline caching" description="Save audio locally after it plays, so it works without a connection.">

@@ -184,7 +184,7 @@ export function AlbumPage() {
           <SectionHeader title={`More by ${data.artist}`} />
           <HorizontalScroller>
             {more.map((album) => (
-              <AlbumCard key={album.id} album={album} onOpen={() => navigate(`/album/${album.id}`)} />
+              <AlbumCard key={album.id} album={album} artistName={data.artist} onOpen={() => navigate(`/album/${album.id}`)} />
             ))}
           </HorizontalScroller>
         </section>

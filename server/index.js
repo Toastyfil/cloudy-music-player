@@ -28,10 +28,11 @@ initCloudStore(process.env.CLOUDY_DATA_DIR ?? path.join(os.homedir(), '.cloudy',
 const here = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(here, '..');
 
-// `||` rather than `??`: a container that passes an empty PORT must still get
-// the default instead of binding to port 0.
-const requestedPort = Number(process.env.PORT || process.env.CLOUDY_API_PORT || 3456);
-const PORT = requestedPort > 0 ? requestedPort : 3456;
+// An explicit `0` means "let the OS pick one" — the desktop app uses that when
+// its usual port is taken and reads the real port back from the log line below.
+// An empty value (a container passing PORT="") still gets the default.
+const requestedPort = process.env.PORT ?? process.env.CLOUDY_API_PORT;
+const PORT = requestedPort === undefined || requestedPort === '' ? 3456 : Number(requestedPort);
 // Loopback by default, so the desktop bundle exposes nothing. A container sets
 // HOST=0.0.0.0 and puts Caddy or a tunnel in front of it.
 const HOST = process.env.HOST || process.env.CLOUDY_HOST || '127.0.0.1';
@@ -132,8 +133,12 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err?.message ?? 'Internal error' });
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`[cloudy-api] listening on http://${HOST}:${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  const bound = server.address();
+  const port = typeof bound === 'object' && bound ? bound.port : PORT;
+  // The desktop app parses this line to learn where the service ended up, so it
+  // reports the real port rather than the requested one.
+  console.log(`[cloudy-api] listening on http://${HOST}:${port}`);
   if (fs.existsSync(path.join(distDir, 'index.html'))) console.log('[cloudy-api] serving the interface from dist/');
   getClient()
     .then(() => console.log('[cloudy-api] music catalog session ready'))

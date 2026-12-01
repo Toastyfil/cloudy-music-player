@@ -24,14 +24,26 @@ function shuffleCopy<T>(items: T[]) {
   return copy;
 }
 
-export function AlbumCard({ album, onOpen }: { album: AlbumSummary; onOpen: () => void }) {
+export function AlbumCard({
+  album,
+  artistName,
+  onOpen,
+}: {
+  album: AlbumSummary;
+  /** Fallback for releases whose own payload has no artist — an artist's page knows it. */
+  artistName?: string;
+  onOpen: () => void;
+}) {
+  // Every other card in Cloudy names the artist under the title, so these do too
+  // instead of showing only the year.
+  const subtitle = [album.artist || artistName, album.year].filter(Boolean).join(' · ');
   return (
     <button onClick={onOpen} className="group w-[150px] shrink-0 snap-start text-left">
       <div className="relative overflow-hidden rounded-xl">
         <AlbumArt src={album.thumbnail} alt={album.title} size={150} rounded="lg" className="transition-transform duration-300 group-hover:scale-[1.03]" />
       </div>
       <p className="mt-2 truncate text-[13px] font-medium">{album.title}</p>
-      <p className="truncate text-[11.5px] text-muted">{album.year ?? 'Album'}</p>
+      <p className="truncate text-[11.5px] text-muted">{subtitle || 'Album'}</p>
     </button>
   );
 }
@@ -129,7 +141,7 @@ export function ArtistPage() {
           <SectionHeader title="Albums" />
           <HorizontalScroller>
             {data.albums.map((album) => (
-              <AlbumCard key={album.id} album={album} onOpen={() => navigate(`/album/${album.id}`)} />
+              <AlbumCard key={album.id} album={album} artistName={data.name} onOpen={() => navigate(`/album/${album.id}`)} />
             ))}
           </HorizontalScroller>
         </section>
@@ -140,7 +152,7 @@ export function ArtistPage() {
           <SectionHeader title="Singles" />
           <HorizontalScroller>
             {data.singles.map((album) => (
-              <AlbumCard key={album.id} album={album} onOpen={() => navigate(`/album/${album.id}`)} />
+              <AlbumCard key={album.id} album={album} artistName={data.name} onOpen={() => navigate(`/album/${album.id}`)} />
             ))}
           </HorizontalScroller>
         </section>

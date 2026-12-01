@@ -38,7 +38,7 @@ role on the account. Locally:
 AZURE_TENANT_ID=… AZURE_CLIENT_ID=… AZURE_CLIENT_SECRET=… \
 AZURE_TRUSTED_SIGNING_ENDPOINT=… AZURE_TRUSTED_SIGNING_ACCOUNT=… \
 AZURE_TRUSTED_SIGNING_PROFILE=… AZURE_TRUSTED_SIGNING_PUBLISHER="CN=…" \
-  node scripts/azure-signing.mjs && npx electron-builder --win nsis
+  npm run app:build
 ```
 
 Both paths are optional: with no secrets the workflow builds an unsigned

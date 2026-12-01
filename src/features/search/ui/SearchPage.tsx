@@ -216,7 +216,7 @@ export function SearchPage() {
 
       {error ? (
         <div className="mt-8 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-[13px] text-red-300">
-          {error}. Make sure the Cloudy backend is running on port 3456.
+          {error}. Cloudy’s music service isn’t responding — restart the app if this keeps happening.
         </div>
       ) : null}
 

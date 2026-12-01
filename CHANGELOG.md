@@ -4,6 +4,33 @@ What changed in each release of Cloudy, newest first. Every entry matches a git
 tag and a GitHub Release; the release pages are generated from the commits in
 between, so this file is the human summary of the same history.
 
+## Unreleased — Rust desktop shell
+
+### Added
+
+- **Taskbar transport buttons.** Hovering Cloudy's taskbar icon shows Previous,
+  Play/Pause and Next again, now with drawn glyphs and a tooltip that follows
+  the playback state.
+- **Speed & pitch panel.** The player bar has a speed chip that opens a panel with
+  0.8–1.35 presets, ruler sliders and ± steppers for speed and pitch, a
+  vinyl-style "link speed to pitch" switch, "keep across tracks" and reverb.
+- **Vertical volume popover.** Pointing at the speaker raises a tall volume bar
+  with the level underneath, replacing the inline horizontal slider.
+
+### Changed
+
+- **The desktop shell is Rust.** The Electron main process is gone; `src-tauri/`
+  is a Tauri 2 application that owns the window, tray, mini player, media keys,
+  `cloudy://` links, the SQLite library (via `rusqlite`), the audio cache,
+  Discord presence and the in-app updater. The window is now the system webview,
+  so there is no bundled Chromium: the app uses roughly 45 MB instead of
+  several hundred, and the installer is 47 MB instead of 130 MB.
+- The interface, every feature and the saved data are unchanged. The shell
+  exposes the same bridge, reads the same `cloudy-library.db` from the same
+  folder, and keeps the same settings keys.
+- Build and packaging are `npm run app:dev` and `npm run app:build`; the release
+  workflow builds with the Tauri bundler on all three platforms.
+
 ## 1.3.1 — 17 November 2026
 
 ### Added

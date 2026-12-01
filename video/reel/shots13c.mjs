@@ -1,0 +1,24 @@
+import { createRequire } from 'node:module';
+const require = createRequire(process.cwd() + '/x.js');
+const { chromium } = require('./video/.tools/node_modules/playwright');
+const browser = await chromium.connectOverCDP('http://127.0.0.1:9477', { timeout: 30000 });
+const page = browser.contexts()[0].pages()[0];
+await page.keyboard.press('Escape');
+await page.waitForTimeout(600);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(800);
+await page.evaluate(() => document.querySelector('a[aria-label="Search"]')?.click());
+await page.waitForTimeout(1200);
+const input = page.locator('input[placeholder*="…"]').first();
+await input.click();
+await input.fill('');
+await input.type('frank ocean', { delay: 50 });
+await page.waitForSelector('.cloudy-track-row', { timeout: 30000 });
+await page.waitForTimeout(2500);
+await page.screenshot({ path: 'docs/screenshots/search.png' });
+console.log('rows', await page.locator('.cloudy-track-row').count());
+await page.screenshot({ path: 'docs/screenshots/queue.png' });
+const q = page.locator('button[aria-label="Queue"], button[aria-label="queue"]').first();
+if (await q.count()) { await q.click(); await page.waitForTimeout(1800); await page.screenshot({ path: 'docs/screenshots/queue.png' }); }
+await browser.close();
+console.log('done');
