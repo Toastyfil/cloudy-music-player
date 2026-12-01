@@ -1,13 +1,15 @@
 # Signing and notarizing the macOS build
 
-The macOS DMGs from `macos-dmg.yml` are unsigned by default, so Gatekeeper shows
-“Cloudy can’t be opened because Apple cannot check it for malicious software”.
-Fixing that needs an **Apple Developer Program** membership (99 USD/year) and a
-**Developer ID Application** certificate — there is no way to sign or notarize an
-app without one.
+The DMGs from `.github/workflows/release.yml` are unsigned and unnotarized by
+default, so Gatekeeper shows “Cloudy can’t be opened because Apple cannot check
+it for malicious software”. Fixing that needs an **Apple Developer Program**
+membership (99 USD/year) and a **Developer ID Application** certificate — there
+is no way to sign or notarize an app without one.
 
-Once the secrets below exist on the repository, the same workflow signs and
-notarizes automatically. No code change is needed.
+Tauri's bundler does both jobs itself: it imports the certificate, signs
+`Cloudy.app` and the DMG, and submits them to Apple when notarization
+credentials are present. There is no separate signing or notarize script in this
+repository.
 
 ## 1. Create the certificate
 
@@ -20,28 +22,43 @@ notarizes automatically. No code change is needed.
 4. Base64-encode it so it can live in a secret:
 
    ```sh
-   base64 -i DeveloperID.p12 | pbcopy      # macOS, copies to clipboard
+   openssl base64 -A -in DeveloperID.p12 -out DeveloperID.p12.b64
    ```
 
-## 2. Create an app-specific password
+## 2. Notarization credentials
 
-Notarization needs an Apple ID with two-factor authentication and an
-app-specific password: <https://appleid.apple.com> → Sign-In and Security →
-App-Specific Passwords. Save the generated password; the Apple ID itself and
-your **Team ID** (Membership page, 10 characters) are the other two values.
+Tauri accepts either the Apple ID trio or an App Store Connect key.
+
+**Apple ID** — needs two-factor authentication and an app-specific password
+(<https://appleid.apple.com> → Sign-In and Security → App-Specific Passwords).
+The Apple ID itself and your **Team ID** (Membership page, 10 characters) are
+the other two values.
+
+**App Store Connect key** — App Store Connect → Users and Access → Integrations
+→ Add, with Developer access. Save the Key ID, the Issuer ID shown above the
+table, and the `.p8` private key (it can only be downloaded once).
 
 ## 3. Add the repository secrets
 
-GitHub → the `glow` repo → Settings → Secrets and variables → Actions → **New
+GitHub → the repository → Settings → Secrets and variables → Actions → **New
 repository secret**:
 
 | Secret | Value |
 | --- | --- |
 | `APPLE_CERTIFICATE` | the base64 `.p12` from step 1 |
 | `APPLE_CERTIFICATE_PASSWORD` | the password you set when exporting it |
+| `APPLE_SIGNING_IDENTITY` | optional; the identity name, e.g. `Developer ID Application: Your Name (TEAMID)` |
 | `APPLE_ID` | your Apple ID email |
-| `APPLE_APP_SPECIFIC_PASSWORD` | the password from step 2 |
+| `APPLE_PASSWORD` | the app-specific password from step 2 |
 | `APPLE_TEAM_ID` | your 10-character Team ID |
+
+Or, for the key instead of the Apple ID trio:
+
+| Secret | Value |
+| --- | --- |
+| `APPLE_API_KEY` | the Key ID |
+| `APPLE_API_ISSUER` | the Issuer ID |
+| `APPLE_API_KEY_PATH` | path to the `.p8` file written by the workflow |
 
 Or from a terminal, which keeps the values out of shell history and chat:
 
@@ -49,39 +66,64 @@ Or from a terminal, which keeps the values out of shell history and chat:
 gh secret set APPLE_CERTIFICATE < DeveloperID.p12.b64
 gh secret set APPLE_CERTIFICATE_PASSWORD
 gh secret set APPLE_ID
-gh secret set APPLE_APP_SPECIFIC_PASSWORD
+gh secret set APPLE_PASSWORD
 gh secret set APPLE_TEAM_ID
 ```
 
 `gh secret set` prompts for the value (or reads stdin), so nothing is echoed.
 
-## 4. Build
+## 4. Turn it on in the workflow
 
-Push a tag or run the workflow manually:
+Nothing reads those secrets yet. Add them to the environment of the **Build
+DMG** step in the `macos` job:
 
-```sh
-git tag v1.0.1 && git push origin v1.0.1
+```yaml
+      - name: Build DMG
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: npm run app:build -- --target ${{ matrix.arch }} --bundles dmg
 ```
 
-With `APPLE_CERTIFICATE` present, electron-builder imports the certificate into a
-temporary keychain, signs the app with the hardened runtime, and notarizes it
-via `notarytool` using the Apple ID credentials. The workflow then verifies the
-result with `codesign --verify --deep --strict` and `spctl --assess`, which is the
-same check Gatekeeper performs.
+The Tauri CLI imports `APPLE_CERTIFICATE` into a temporary keychain, signs with the
+Developer ID identity, and notarizes the app and the DMG with the Apple ID
+credentials, stapling the ticket so the download works offline. Set
+`APPLE_SIGNING_IDENTITY` when the keychain holds more than one identity, or put
+it in `tauri.conf.json` as `bundle.macOS.signingIdentity`.
 
-Notarization talks to Apple's service, so the job takes a few extra minutes.
-Without the secrets the workflow logs a notice and produces an unsigned DMG.
+For an App Store Connect key, write the `.p8` to a file in an earlier step,
+point `APPLE_API_KEY_PATH` at it and set `APPLE_API_KEY` and `APPLE_API_ISSUER`
+instead of the Apple ID trio. The `.p8` is a credential: keep it in secrets, not
+in the repository.
+
+## 5. Build and verify
+
+Push a tag or run the job. Notarization talks to Apple's service, so the two
+macOS jobs take a few minutes longer.
+
+```sh
+codesign --verify --deep --strict --verbose=2 Cloudy.app
+spctl --assess --type execute --verbose=4 Cloudy.app
+xcrun stapler validate Cloudy_1.4.6_aarch64.dmg
+```
+
+`spctl` should say `accepted / source=Notarized Developer ID`. The same checks
+run on the mounted DMG, which is what the release uploads.
 
 ## Notes
 
 - The `.p12` and its password are signing keys. Keep them in GitHub secrets (or a
   password manager), never in the repository.
-- `APPLE_API_KEY`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` (an App Store
-  Connect API key) are supported by electron-builder as an alternative to the
-  Apple ID trio and avoid storing an app-specific password. The key is a `.p8`
-  file, so CI has to write it to disk from a secret before building.
-- A signed DMG is a signed app inside an unsigned disk image. Gatekeeper checks
-  the app, so launching works; if you also want the `.dmg` itself signed, pass
-  `--mac dmg` with signing enabled — electron-builder signs the image too.
+- `build/entitlements.mac.plist` is left over from the Electron build and is not
+  used: the Tauri app is a Rust binary with the system webview and needs no JIT
+  or library-validation entitlements, and the bundled `node` and `yt-dlp` are
+  separate processes. Add `bundle.macOS.entitlements` only if a future feature
+  needs one.
+- A signed DMG is a signed app inside a disk image, and Tauri signs and notarizes
+  the image too, so the download opens without the quarantine flag.
 - An unsigned local build can still be opened once with right-click → Open, or
   `xattr -dr com.apple.quarantine /Applications/Cloudy.app`.

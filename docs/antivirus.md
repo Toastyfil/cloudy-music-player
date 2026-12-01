@@ -1,42 +1,48 @@
 # Antivirus and SmartScreen
 
-Cloudy is not detected as malware by signature scanners: a Microsoft Defender
-scan of the 1.1.7 installer reports "found no threats", and Bitdefender leaves it
-alone.
+Cloudy is not malware: the installers are an NSIS setup around a Rust binary and
+the bundled Node service, with no packed or obfuscated code. What users do see is
+reputation: an **unsigned** installer has no publisher, so SmartScreen shows
+"Windows protected your PC" until the file builds download reputation.
 
-What users do see is reputation: an **unsigned** installer has no publisher, so
-SmartScreen shows "Windows protected your PC" until the file builds download
-reputation, and behaviour-based engines can flag an app that downloads and runs
-its own updates.
+Behaviour-based engines also watch what an app does, and Cloudy does two things
+those engines notice: it runs a bundled Node process for the local catalog
+service, and the updater downloads its own installer into
+`%APPDATA%\CloudyPlayer\updates` and runs it silently. Both are legitimate, and
+both are why a signature and a stable publisher matter more here than for a
+plain app.
 
 ## The only real fix: sign the builds
 
-Everything else is mitigation. Signing is configured and waiting for
-credentials — see [signing.md](signing.md). Once a certificate is in the
-repository secrets, every release is signed automatically.
+Everything else is mitigation. Signing is not configured yet — the Tauri
+bundler signs `Cloudy.exe` and the installer as soon as it is given a
+certificate, and [signing.md](signing.md) has the two supported routes.
 
-The cheapest option is **Azure Trusted Signing** (about €10 / month): no hardware
-token, no shipping a USB key, and it works from GitHub Actions.
+The cheapest is **Azure Artifact Signing** (formerly Trusted Signing, about
+€10 / month): no hardware token, no USB key in a drawer, and it works from
+GitHub Actions. Tauri calls it through `bundle.windows.signCommand` and the
+`artifact-signing-cli` tool; the credentials are an Entra ID service principal
+(`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`) plus the endpoint,
+account and certificate profile names.
 
-1. Create an Azure subscription, a Trusted Signing account and a certificate
-   profile (Microsoft validates your identity once, usually within days).
-2. Add the repository secrets the action needs: `AZURE_TENANT_ID`,
-   `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, plus the endpoint, account and
-   profile names.
-3. electron-builder 26 accepts that through `win.azureSignOptions`; use it in
-   place of `WIN_CSC_LINK` (both produce a signed `cloudy.exe` and installer).
-
-An OV/EV Authenticode certificate from a CA works the same way through
-`WIN_CSC_LINK`; EV skips the SmartScreen reputation wait entirely.
+An OV/EV Authenticode certificate from a CA works too: import the `.pfx` into
+the Windows certificate store on the build machine and give Tauri its
+`certificateThumbprint`. Since 2024 EV no longer skips the SmartScreen
+reputation wait, so an OV certificate is the sensible choice.
 
 ## Until then: what users should do
 
 - **SmartScreen:** "More info" → "Run anyway". This appears once per file until
   the publisher gains reputation.
+- **Windows 11 Smart App Control:** it blocks unsigned apps outright and cannot
+  be told to trust one — it can only be turned off in Windows Security → App &
+  browser control. Signed builds are the way through it.
 - **Bitdefender:** if it blocks the installer or Cloudy, add an exception for
-  `%LOCALAPPDATA%\Programs\cloudy`, or restore the file from quarantine.
-- **False positives:** report the file to the vendor with its SHA-256. Bitdefender:
-  bitdefender.com → Support → Report a false positive. Microsoft:
+  the install folder `%LOCALAPPDATA%\Cloudy`, or restore the file from
+  quarantine. The library and settings are elsewhere
+  (`%APPDATA%\CloudyPlayer`), so removing the install does not touch them.
+- **False positives:** report the file to the vendor with its SHA-256.
+  Bitdefender: bitdefender.com → Support → Report a false positive. Microsoft:
   microsoft.com/wdsi/filesubmission.
 
 Every release lists the SHA-256 of each artifact in its notes, so a user can

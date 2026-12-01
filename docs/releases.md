@@ -1,61 +1,108 @@
 # Releasing Cloudy
 
-`.github/workflows/release.yml` builds every installer and publishes them on a
-GitHub Release. It runs on any tag starting with `v`, and can also be started by
-hand from the Actions tab (a manual run builds the installers but does not
-publish).
+`.github/workflows/release.yml` builds every installer with the Tauri bundler and
+publishes them on a GitHub Release. It runs on any tag starting with `v`, and
+can also be started by hand from the Actions tab (a manual run builds the
+installers but does not publish).
 
 ## Cutting a release
 
-1. Bump `version` in `package.json` — the installers are named from it, so
-   `1.0.1` produces `Cloudy-1.0.1-setup.exe`, `Cloudy-1.0.1-arm64.dmg`,
-   `Cloudy-1.0.1-x64.dmg`, `Cloudy-1.0.1-x86_64.AppImage` and `Cloudy-1.0.1-amd64.deb`.
-   The Linux files use electron-builder's Debian arch spellings (`x86_64`,
-   `amd64`), so quote those names exactly in the notes instead of `x64`.
-2. Add the same version to `CHANGELOG.md` under a `## 1.0.1 — <date>` heading,
+1. Bump the version everywhere the build reads it:
+
+   | File | Why |
+   | --- | --- |
+   | `package.json` | npm metadata, and what `npm version` names |
+   | `src-tauri/tauri.conf.json` | installer file names and the version the app reports in Settings → About |
+   | `src-tauri/Cargo.toml` | the Rust crate version; keep it in step, and a build updates `Cargo.lock` |
+
+   ```sh
+   npm version 1.5.0 --no-git-tag-version
+   # then set "version" in src-tauri/tauri.conf.json and src-tauri/Cargo.toml
+   ```
+
+   The installers are named from the Tauri version, so `1.5.0` produces
+   `Cloudy_1.5.0_x64-setup.exe`, `Cloudy_1.5.0_aarch64.dmg`,
+   `Cloudy_1.5.0_x64.dmg`, `Cloudy_1.5.0_amd64.AppImage` and
+   `Cloudy_1.5.0_amd64.deb`. Quote those exact names in the notes.
+
+2. Add the same version to `CHANGELOG.md` under a `## 1.5.0 — <date>` heading,
    with **Added**, **Changed** and **Fixed** bullets: what a user would notice,
    not which files were touched.
+
 3. Commit, then tag and push:
 
    ```sh
-   git commit -am "1.0.1"
-   git tag v1.0.1
+   git commit -am "1.5.0"
+   git tag v1.5.0
    git push origin main --tags
    ```
 
-4. The workflow runs four build jobs in parallel:
+## What the workflow runs
 
-   | Job | Runner | Output |
-   | --- | --- | --- |
-   | Windows installer | `windows-latest` | NSIS `.exe` |
-   | macOS DMG (arm64) | `macos-15` | Apple Silicon `.dmg` |
-   | macOS DMG (x64) | `macos-15-intel` | Intel `.dmg` |
-   | Linux AppImage and deb | `ubuntu-22.04` | `.AppImage` and `.deb` |
-   | Linux launch test | `ubuntu-22.04`, `ubuntu-24.04` | logs and screenshots |
+| Job | Runner | Output |
+| --- | --- | --- |
+| Windows installer | `windows-latest` | NSIS `.exe` |
+| macOS DMG (arm64) | `macos-15` | Apple Silicon `.dmg` |
+| macOS DMG (x64) | `macos-15-intel` | Intel `.dmg` |
+| Linux AppImage and deb | `ubuntu-22.04` | `.AppImage` and `.deb` |
+| Publish release | `ubuntu-latest` | the GitHub Release |
 
-   Each bundles the matching `yt-dlp` binary and a Node runtime (`bin/node`) into
-   `resources/bin`, so playback works without a separate install. The Linux job deliberately builds on 22.04:
-   a newer runner would link the AppImage against a newer glibc and it would
-   refuse to start on older distributions.
+Each build job installs `server/node_modules` (`npm ci --prefix server`), because
+the local catalog service is a Node program, then fills `bin/` before building:
 
-   The **Linux launch test** job takes the AppImage and deb the Linux job just
-   produced and actually starts them under a virtual display, on both ends of
-   the supported range: it mounts the AppImage through FUSE, answers
-   `http://127.0.0.1:3456/health`, waits for a window to appear, then installs
-   the deb with `apt`, launches it the same way and removes it again. It uploads
-   the logs and a screenshot of each launch. A package that unpacks but crashes
-   on start fails here, which is what a build-only check cannot see.
+- **Windows** downloads `yt-dlp.exe` and `node.exe` from the official Node zip.
+- **macOS** downloads `yt-dlp_macos` and the `darwin-arm64` or `darwin-x64`
+  Node tarball, keeping only `bin/node` from it.
+- **Linux** downloads `yt-dlp_linux` and the `linux-x64` Node tarball.
 
-5. A final **Publish release** job collects the artifacts and creates the
-   release with every built file attached and the notes described below. It
-   waits for all four build jobs, so a failing Linux build blocks the release
-   rather than publishing an incomplete one.
+`NODE_VERSION` at the top of the workflow pins the runtime for all three, so
+they cannot drift apart. `src-tauri/tauri.conf.json` copies `../server/` and
+`../bin/` into the bundle as `resources/server` and `resources/bin`, which is
+where the Rust shell looks for the service, the Node runtime and yt-dlp.
 
-   It deliberately does **not** wait for the launch test: publishing never hangs
-   on a flaky virtual display, and a red launch test is reported on the run
-   instead of holding back installers that were built successfully. Treat it as
-   a signal to look at—the job's logs and screenshot show what started and what
-   did not.
+### Bundle targets
+
+`bundle.targets` in `tauri.conf.json` is `["nsis"]`, the Windows installer, so
+each job asks for its own platform's bundles explicitly:
+
+- macOS: `npm run app:build -- --target <arch> --bundles dmg`
+- Linux: `npm run app:build -- --bundles appimage,deb`
+
+Without the `--bundles` flag `tauri build` on macOS only compiles the binary and
+produces no `.app` and no DMG, while still exiting successfully — which is how a
+release can quietly ship nothing.
+
+The Linux job deliberately builds on 22.04: a newer runner would link the
+AppImage against a newer glibc and it would refuse to start on older
+distributions.
+
+### Verification
+
+Each job checks the artifact before uploading it, so a broken package fails the
+release instead of shipping:
+
+- **Windows** checks the setup exists and that the staged resources contain
+  `server/index.js`, `server/node_modules/express` and `bin/node.exe`.
+- **Linux** checks `server/index.js`, `server/node_modules/express`, an
+  executable `bin/node` and `bin/yt-dlp`, and runs the bundled `node -v`.
+- **macOS** mounts the DMG it just built — Tauri removes the `.app` once the
+  image is compressed — and checks the service, its `express` dependency, `node`
+  and `yt-dlp` inside `Cloudy.app`, then runs that `node -v`.
+
+There is no launch test: nothing starts the packaged app on a virtual display, so
+a package that installs but crashes on launch is not caught by CI.
+
+## Publishing
+
+The publish job waits for all four build jobs, so a failed build blocks the
+release rather than publishing three of four platforms. It then:
+
+1. Downloads every artifact. Each one keeps the bundle layout it was uploaded
+   with, so the Linux files arrive under `appimage/` and `deb/`.
+2. Flattens `dist/` into `files/` — the notes, the checksums and
+   `gh release create` all work on one folder of files. `sha256sum ./*` fails on
+   the artifact directories if this step is skipped.
+3. Writes the release notes (below) and creates the release with `files/*`.
 
 Builds stay available as workflow artifacts for 14 days even when the release
 job does not run.
@@ -77,36 +124,23 @@ goes into `CHANGELOG.md`, which the notes link to. The two together are the
 update story: the release page for the details of one version, the changelog for
 reading the history in order.
 
-Notes are attached after the intro paragraph and before **Downloads**, so the
-first thing on the page is what changed, then how to install.
+The notes template lives in the **Write release notes** step. `__VERSION__` is
+replaced with the version, so a file name that needs a separator on both sides
+writes it as `Cloudy___VERSION___x64-setup.exe`; with only one underscore on
+each side the placeholder swallows it and the page lists
+`Cloudy_1.5.0x64-setup.exe`, which matches no asset.
 
-## Signing secrets
+## Signing
 
-All signing is optional: without the secrets the workflow logs a notice and
-builds unsigned installers instead of failing. With them it signs and notarizes
-automatically.
+Nothing is signed today: the workflow passes no certificate variables and the
+release notes say the builds are unsigned and unnotarized. The Tauri bundler
+does the signing itself when it is given credentials, so turning it on means
+adding the secrets from [signing.md](signing.md) and
+[macos-signing.md](macos-signing.md) as `env:` on the **Build installer**,
+**Build DMG** and **Build AppImage and deb** steps — there is no separate
+signing script.
 
-**macOS** — `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`,
-`APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. See
-[macos-signing.md](macos-signing.md) for how to create each one.
-
-**Windows** — `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD`:
-
-| Secret | Value |
-| --- | --- |
-| `WIN_CSC_LINK` | base64 `.pfx` code-signing certificate, or a URL to it |
-| `WIN_CSC_KEY_PASSWORD` | the `.pfx` password |
-
-Export the certificate from the Windows certificate store as a `.pfx` including
-its private key, then:
-
-```sh
-base64 -w0 Cloudy.pfx > Cloudy.pfx.b64
-gh secret set WIN_CSC_LINK < Cloudy.pfx.b64
-gh secret set WIN_CSC_KEY_PASSWORD
-```
-
-A standard OV/EV code-signing certificate costs money and, since 2023, ships on
-a hardware token or cloud HSM. Signing removes the "Unknown publisher" line from
+A standard OV/EV code-signing certificate costs money and, since 2023, ships on a
+hardware token or cloud HSM. Signing removes the "Unknown publisher" line from
 the installer; SmartScreen's reputation warning fades only after enough clean
 downloads, so a brand-new certificate can still warn at first.

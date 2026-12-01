@@ -1,110 +1,138 @@
 # Code signing
 
-Bitdefender, SmartScreen and Gatekeeper all judge Cloudy by its signature. An
-unsigned build is an unknown publisher, so antivirus heuristics lean towards
-flagging it — especially because Cloudy is an app that downloads and installs
-its own updates. Signing the executables is what makes those warnings stop.
+Bitdefender and SmartScreen judge Cloudy by its signature. An unsigned build is
+an unknown publisher, so antivirus heuristics lean towards flagging it —
+especially because Cloudy is an app that downloads and installs its own updates.
+Signing the executables is what makes those warnings stop.
 
-The release workflow already signs when the certificates are present and builds
-unsigned (with a notice in the log) when they are not.
+**Nothing is signed today.** `src-tauri/tauri.conf.json` has no signing
+configuration and `.github/workflows/release.yml` passes no certificate
+secrets, so every installer is unsigned and the release notes say so. The
+sections below describe what to add: the Tauri bundler does the signing itself,
+there is no separate signing script to wire up.
 
 ## Windows
 
-You need an Authenticode certificate, from a CA or from Azure Trusted Signing.
-An **OV** certificate works and is cheaper; **EV** certificates get SmartScreen
-reputation immediately, OV builds it over weeks.
+The Tauri bundler signs with `signtool` when it is told which certificate to
+use. There are two ways to do that, and both produce a signed `Cloudy.exe` and
+a signed `Cloudy_x.y.z_x64-setup.exe`.
 
-### Azure Trusted Signing (no certificate file, ~10 €/month)
+An **OV** certificate works and is cheaper. Since 2024 Microsoft no longer gives
+**EV** certificates an instant SmartScreen reputation — both kinds build it over
+downloads, so signing every release with the same certificate is what carries
+reputation forward.
 
-Set these repository secrets and nothing else — the workflow's
-"Configure code signing" step writes `win.azureSignOptions` before packaging,
-and electron-builder signs `cloudy.exe` and the installer through Trusted
-Signing:
+### Azure Artifact Signing (formerly Trusted Signing, ~10 €/month)
 
-| Secret | Value |
-| --- | --- |
-| `AZURE_TENANT_ID` | Entra ID tenant of the service principal |
-| `AZURE_CLIENT_ID` | service principal application ID |
-| `AZURE_CLIENT_SECRET` | service principal secret |
-| `AZURE_TRUSTED_SIGNING_ENDPOINT` | account endpoint, e.g. `https://eus.codesigning.azure.net/` |
-| `AZURE_TRUSTED_SIGNING_ACCOUNT` | Trusted Signing account name |
-| `AZURE_TRUSTED_SIGNING_PROFILE` | certificate profile name |
-| `AZURE_TRUSTED_SIGNING_PUBLISHER` | certificate subject, e.g. `CN=Your Name, O=Your Company, C=DE` |
+No certificate file and no hardware token. Tauri calls the
+[artifact-signing-cli](https://github.com/Levminer/artifact-signing-cli) through
+`bundle.windows.signCommand`, and that CLI signs with the Azure profile.
 
-The service principal needs the *Trusted Signing Certificate Profile Signer*
-role on the account. Locally:
-
-```sh
-AZURE_TENANT_ID=… AZURE_CLIENT_ID=… AZURE_CLIENT_SECRET=… \
-AZURE_TRUSTED_SIGNING_ENDPOINT=… AZURE_TRUSTED_SIGNING_ACCOUNT=… \
-AZURE_TRUSTED_SIGNING_PROFILE=… AZURE_TRUSTED_SIGNING_PUBLISHER="CN=…" \
-  npm run app:build
-```
-
-Both paths are optional: with no secrets the workflow builds an unsigned
-installer and says so in the log.
-
-### PFX certificate
-
-1. Export the certificate as a `.pfx` with its password.
-2. Base64-encode it:
+1. Create an Azure Artifact Signing account and a certificate profile; Microsoft
+   validates your identity once, usually within days.
+2. Install the CLI where the build runs:
 
    ```sh
-   # macOS / Linux
-   base64 -w 0 certificate.pfx > certificate.b64
-
-   # Windows PowerShell
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes("certificate.pfx")) | Set-Content certificate.b64
+   cargo install artifact-signing-cli
    ```
 
-3. Add the repository secrets:
+3. Add the service principal's credentials as repository secrets, plus the three
+   account values:
 
    | Secret | Value |
    | --- | --- |
-   | `WIN_CSC_LINK` | contents of `certificate.b64` |
-   | `WIN_CSC_KEY_PASSWORD` | the `.pfx` password |
+   | `AZURE_TENANT_ID` | Entra ID tenant of the service principal |
+   | `AZURE_CLIENT_ID` | service principal application ID |
+   | `AZURE_CLIENT_SECRET` | service principal secret |
+   | `AZURE_SIGNING_ENDPOINT` | account endpoint, e.g. `https://eus.codesigning.azure.net/` |
+   | `AZURE_SIGNING_ACCOUNT` | Artifact Signing account name |
+   | `AZURE_SIGNING_PROFILE` | certificate profile name |
 
-electron-builder signs `cloudy.exe` and the NSIS installer during packaging.
-Verify a build with:
+   The principal needs the *Artifact Signing Certificate Profile Signer* role on
+   the account.
+
+4. Point Tauri at the CLI in `src-tauri/tauri.conf.json` (the `%1` is replaced
+   with the file being signed):
+
+   ```json
+   "bundle": {
+     "windows": {
+       "signCommand": "artifact-signing-cli -e https://eus.codesigning.azure.net -a MyAccount -c MyProfile -d Cloudy %1"
+     }
+   }
+   ```
+
+   The endpoint, account, profile and description are the same values as the
+   secrets, so a `--config` override can keep them out of the committed file.
+
+5. In the workflow, export the secrets as environment variables on the
+   **Build installer** step and install the CLI before it. That is the whole
+   change — `tauri build` runs the command for the app and the installer.
+
+Locally, the same environment variables plus the `signCommand` in the config are
+enough:
+
+```sh
+AZURE_TENANT_ID=… AZURE_CLIENT_ID=… AZURE_CLIENT_SECRET=… npm run app:build
+```
+
+### OV/EV certificate
+
+Tauri reads the certificate from the Windows certificate store. A `.pfx` is not
+a Tauri config value — import it first and use its thumbprint:
 
 ```powershell
-Get-AuthenticodeSignature .\release\Cloudy-1.2.0-setup.exe | Format-List Status, SignerCertificate
+certutil -f -p "$env:CERT_PASSWORD" -importpfx My certificate.pfx
 ```
+
+```json
+"bundle": {
+  "windows": {
+    "certificateThumbprint": "A1B1A2B2A3B3A4B4A5B5A6B6A7B7A8B8A9B9A0B0",
+    "digestAlgorithm": "sha256",
+    "timestampUrl": "http://timestamp.digicert.com"
+  }
+}
+```
+
+On GitHub Actions, decode the base64 `.pfx` from a secret to a file, import it
+with the command above, then run the build. Put the thumbprint, digest and
+timestamp URL in the committed config, or override them per build.
+
+For a certificate the tool signs with directly (a cloud HSM, a token-backed
+tool from your CA), skip the store and use `signCommand` with that tool and
+`%1` instead.
+
+Tauri does **not** read electron-builder's `WIN_CSC_LINK` / `CSC_LINK`
+variables, so delete those secrets if they are still on the repository.
+
+### Checking a build
+
+```powershell
+Get-AuthenticodeSignature .\src-tauri\target\release\bundle\nsis\Cloudy_1.4.6_x64-setup.exe |
+  Format-List Status, SignerCertificate
+signtool verify /pa /v Cloudy_1.4.6_x64-setup.exe
+```
+
+`Status` must be `Valid`. Sign the installer as well as the exe: the in-app
+updater downloads that setup and runs it, so an unsigned setup can still raise
+SmartScreen in the middle of an update.
 
 ## macOS
 
-You need a paid Apple Developer account.
-
-1. Create a **Developer ID Application** certificate in the Apple Developer
-   portal and install it in Keychain, then export it as `.p12` with a password.
-2. Base64-encode the `.p12` the same way as above.
-3. Create an app-specific password for your Apple ID (appleid.apple.com).
-4. Add the repository secrets:
-
-   | Secret | Value |
-   | --- | --- |
-   | `APPLE_CERTIFICATE` | contents of the base64 `.p12` |
-   | `APPLE_CERTIFICATE_PASSWORD` | the `.p12` password |
-   | `APPLE_ID` | your Apple ID email |
-   | `APPLE_APP_SPECIFIC_PASSWORD` | the app-specific password |
-   | `APPLE_TEAM_ID` | your 10-character team ID |
-
-The build runs with the hardened runtime and `build/entitlements.mac.plist`,
-then `scripts/notarize.mjs` submits the app to Apple when the three notarization
-variables are set. Verify with:
-
-```sh
-codesign --verify --deep --strict --verbose=2 Cloudy.app
-spctl --assess --type execute --verbose=4 Cloudy.app
-```
+macOS signing and notarization are covered in
+[macos-signing.md](macos-signing.md): a Developer ID Application certificate,
+`APPLE_CERTIFICATE` / `APPLE_CERTIFICATE_PASSWORD` for CI, and either the Apple
+ID trio or an App Store Connect key for notarization.
 
 ## What signing does and does not fix
 
 - It removes "unknown publisher" warnings and gives the binaries a reputable
   publisher, which is what antivirus heuristics key on.
-- A brand-new certificate still has no reputation, so the first releases can
-  trip heuristics while the publisher builds trust. EV certificates skip that
-  wait on Windows.
+- A brand-new certificate still has no download reputation on Windows, so the
+  first releases can trip SmartScreen while the publisher builds trust. Windows
+  11 with **Smart App Control** enabled blocks unsigned apps outright, so
+  signing matters more there.
 - If Bitdefender still quarantines a specific file, submit it as a false
   positive (bitdefender.com → Support → False positive) with the file's SHA-256.
   The release notes list the checksums of every artifact.
