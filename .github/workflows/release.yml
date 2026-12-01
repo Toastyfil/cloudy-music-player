@@ -159,18 +159,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app="src-tauri/target/${{ matrix.arch }}/release/bundle/macos/Cloudy.app"
-          test -d "$app" || { echo "No .app bundle produced."; exit 1; }
+          dmg=$(ls "src-tauri/target/${{ matrix.arch }}/release/bundle/dmg/"*.dmg | head -1)
+          test -n "$dmg" || { echo "No DMG produced."; exit 1; }
+          # The .app is removed once the DMG is compressed, so mount the DMG and
+          # check what a user actually downloads: a missing service, node runtime
+          # or yt-dlp inside it means the app installs but cannot play.
+          mount=$(mktemp -d)
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mount" > /dev/null
+          trap 'hdiutil detach "$mount" -quiet || true' EXIT
+          app="$mount/Cloudy.app"
+          test -d "$app" || { echo "The DMG contains no Cloudy.app."; exit 1; }
           res="$app/Contents/Resources"
-          # These resources ride along inside the DMG, so a missing service, node
-          # runtime or yt-dlp here means the download installs but cannot play.
           test -f "$res/server/index.js" || { echo "The packaged app has no backend entrypoint."; exit 1; }
           test -f "$res/server/node_modules/express/package.json" || {
             echo "The packaged backend is missing its node_modules (express)."; exit 1; }
           test -x "$res/bin/node" || { echo "The packaged app has no Node runtime for the service."; exit 1; }
           test -x "$res/bin/yt-dlp" || { echo "The packaged app has no yt-dlp binary."; exit 1; }
           "$res/bin/node" -v
-          ls -lh "src-tauri/target/${{ matrix.arch }}/release/bundle/dmg/"*.dmg
+          ls -lh "$dmg"
 
       - uses: actions/upload-artifact@v4
         with:
