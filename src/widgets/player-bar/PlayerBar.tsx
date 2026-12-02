@@ -95,8 +95,7 @@ export const PlayerBar = memo(function PlayerBar() {
                 {track ? (
                   <button
                     onClick={() => {
-                      resolveApi.forget(track);
-                      void playAt(index);
+                      void resolveApi.forget(track).then(() => playAt(index));
                     }}
                     aria-label="Retry track"
                     title="Try loading this track again"

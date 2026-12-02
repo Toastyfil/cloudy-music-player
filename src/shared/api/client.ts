@@ -121,9 +121,13 @@ export const resolveApi = {
     if (track.source === 'audius' && track.videoId) return track.videoId;
     return resolved.get(track.id) ?? null;
   },
-  /** Forget a session match so the next attempt asks the service again. */
-  forget(track: Track) {
+  /** Forget a session match and the service's month-long copy of it. */
+  async forget(track: Track): Promise<void> {
     resolved.delete(track.id);
+    await request('/resolve/forget', {
+      method: 'POST',
+      body: JSON.stringify({ id: track.id, source: track.source }),
+    }).catch(() => undefined);
   },
   /** Pin a track to an id we already know plays, e.g. a recovered alternative. */
   remember(track: Track, videoId: string) {

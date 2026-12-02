@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { Innertube, UniversalCache } from 'youtubei.js';
 import { TtlCache } from './cache.js';
-import { ytDlpPath } from './tools.js';
+import { ytDlpPath, ytDlpRuntimeArgs } from './tools.js';
 import { canonicalTitle, dedupeKey, isStudioAlbum, isStudioItem, isStudioTitle, pureTitle, thumbAt } from './filters.js';
 
 const execFileAsync = promisify(execFile);
@@ -250,6 +250,44 @@ export async function musicSearch(query, type = 'song') {
   }
 
   return cache.set(key, result, SEARCH_TTL);
+}
+
+/**
+ * Search regular YouTube through yt-dlp.
+ *
+ * The structured catalog is a single API call; when it is blocked,
+ * rate-limited or changing shape, every match fails while the bundled
+ * extractor that already downloads the audio keeps working. Results are shaped
+ * like catalog tracks so the resolver scores them exactly the same way.
+ */
+export async function searchWithYtDlp(query, limit = 8) {
+  const { stdout } = await execFileAsync(
+    ytDlpPath(),
+    ['--no-warnings', '--flat-playlist', '--dump-single-json', `ytsearch${limit}:${query}`],
+    { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 },
+  );
+  const data = JSON.parse(stdout);
+  const entries = Array.isArray(data?.entries) ? data.entries : [];
+  return entries
+    .map((entry) => {
+      const id = entry?.id ? String(entry.id) : null;
+      const title = String(entry?.title ?? '').trim();
+      if (!id || !title) return null;
+      const artist =
+        String(entry?.channel ?? entry?.uploader ?? '')
+          .replace(/\s*-\s*Topic$/i, '')
+          .trim() || 'Unknown artist';
+      return {
+        id,
+        videoId: id,
+        title,
+        artist,
+        artists: [{ id: null, name: artist }],
+        duration: Number(entry?.duration) || 0,
+        source: 'youtube-music',
+      };
+    })
+    .filter(Boolean);
 }
 
 /** Albums implied by song results, used when the album shelf cannot parse. */
@@ -596,6 +634,7 @@ async function resolveWithYtDlp(videoId) {
       '-f', 'bestaudio[acodec=opus]/bestaudio',
       '--no-warnings',
       '--no-playlist',
+      ...ytDlpRuntimeArgs(),
       '--get-url',
       '--get-format',
       `https://music.youtube.com/watch?v=${videoId}`,

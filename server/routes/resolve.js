@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { findAlternatives, resolveToPlayable } from '../lib/sources.js';
+import { findAlternatives, forgetResolved, resolveToPlayable } from '../lib/sources.js';
 
 const router = Router();
 
@@ -28,6 +28,11 @@ router.post('/', async (req, res, next) => {
     }
     res.json(resolved);
   } catch (err) {
+    // An unreachable catalog is not the same answer as a song that is not in
+    // it: the first one is worth a retry, the second one is final.
+    if (err?.code === 'CATALOG_UNAVAILABLE') {
+      return res.status(503).json({ error: err.message });
+    }
     next(err);
   }
 });
@@ -51,6 +56,17 @@ router.post('/fallback', async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+/**
+ * POST /resolve/forget { id, source }
+ * The retry button asks the service to forget a match it remembered, so the
+ * same wrong recording is not served from cache for the full month.
+ */
+router.post('/forget', (req, res) => {
+  const body = req.body ?? {};
+  forgetResolved({ id: body.id ?? null, source: body.source ?? null });
+  res.json({ ok: true });
 });
 
 export default router;

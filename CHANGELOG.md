@@ -4,6 +4,29 @@ What changed in each release of Cloudy, newest first. Every entry matches a git
 tag and a GitHub Release; the release pages are generated from the commits in
 between, so this file is the human summary of the same history.
 
+## 1.4.7 — 2 December 2026
+
+### Fixed
+
+- **Playback works on a fresh install.** Cloudy ships its own `yt-dlp`, but the
+  backend only looked for it in folders a packaged app never has, so it fell
+  back to a copy installed on the machine. On a PC without one, every track that
+  was not already cached failed with "Track unavailable". The bundled downloader
+  is now found where the installer actually puts it.
+- **Downloads no longer need a JavaScript runtime.** YouTube challenges the
+  extractor, and `yt-dlp` enables only Deno by default. Cloudy now points it at
+  the Node the app already ships, so playback does not depend on anything the
+  user has installed.
+- **Catalog search works on a fresh install.** The bundled Node rejected
+  YouTube's larger response headers (`UND_ERR_HEADERS_OVERFLOW`), which surfaced
+  as a dead catalog and "This track isn't available to stream" for SoundCloud,
+  Deezer and Apple Music results. The backend now starts with a larger header
+  limit.
+- **An outage is reported as an outage.** When the catalog and the fallback both
+  fail, the player bar says the service could not be reached instead of claiming
+  the song does not exist, and the retry button asks the service to forget the
+  failed match before trying again.
+
 ## 1.4.6 — 1 December 2026
 
 ### Fixed

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Track } from '@/shared/api/contracts';
-import { catalogApi, resolveApi } from '@/shared/api/client';
+import { ApiError, catalogApi, resolveApi } from '@/shared/api/client';
 import { bridge } from '@/shared/api/bridge';
 import { audioEngine } from '../engine/audioEngine';
 import { useSettingsStore } from '@/features/settings/store/settingsStore';
@@ -251,13 +251,23 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       let playableId: string;
       try {
         playableId = await resolveApi.playableId(track);
-      } catch {
+      } catch (error) {
+        // Only a real catalog miss should be described as an unavailable
+        // track. A refused connection is a service problem, and asking for a
+        // second recording would only make the failure slower.
+        const missing = error instanceof ApiError && error.status === 404;
         // A catalog miss is usually a missed match rather than a missing song,
         // so ask for another recording before calling the track unavailable.
-        const recovered = await resolveApi.fallback(track, null);
+        const recovered = missing ? await resolveApi.fallback(track, null) : null;
         if (token !== playToken) return;
         if (!recovered) {
-          set({ buffering: false, playing: false, error: 'This track isn’t available to stream' });
+          set({
+            buffering: false,
+            playing: false,
+            error: missing
+              ? 'This track isn’t available to stream'
+              : 'Couldn’t reach the music service — try again',
+          });
           persist(get);
           return;
         }

@@ -92,6 +92,11 @@ fn spawn(entry: &Path, port: u16, user_data: &Path, resource_dir: &Path) -> Opti
 
     let mut command = Command::new(node_binary(resource_dir));
     command
+        // YouTube answers the catalog with headers larger than undici's 16 KB
+        // default, and the Node that ships with the app rejects them as
+        // `UND_ERR_HEADERS_OVERFLOW` — which reads as "catalog unreachable" and
+        // makes every search look empty on a fresh install.
+        .arg("--max-http-header-size=131072")
         .arg(entry)
         .current_dir(entry.parent().unwrap_or(Path::new(".")))
         .env("PORT", port.to_string())

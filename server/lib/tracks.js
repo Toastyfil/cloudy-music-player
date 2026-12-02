@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { ytDlpPath } from './tools.js';
+import { ytDlpPath, ytDlpRuntimeArgs } from './tools.js';
 
 const YTDLP_ARGS = [
   '--no-warnings',
@@ -158,6 +158,7 @@ export function ensureTrack(videoId, { onReady } = {}) {
   job.promise = new Promise((resolve, reject) => {
     const args = [
       ...YTDLP_ARGS,
+      ...ytDlpRuntimeArgs(),
       '-o',
       path.join(cacheDir, `${videoId}.part.%(ext)s`),
       `https://music.youtube.com/watch?v=${videoId}`,
@@ -214,6 +215,10 @@ export function ensureTrack(videoId, { onReady } = {}) {
         for (const listener of job.listeners.splice(0)) listener(found);
         resolve(found);
       } else {
+        // Keep the extractor's own reason in the log: "no such file" means the
+        // bundled tool is missing, a YouTube refusal means the video itself is
+        // gone, and the two need different fixes.
+        console.warn(`[cloudy] audio download failed for ${videoId} (${code}): ${stderr.trim().slice(0, 400)}`);
         reject(new Error(`yt-dlp exited with ${code}: ${stderr.slice(0, 300)}`));
       }
     });

@@ -7,7 +7,7 @@
 // ad-free, gapless player instead of three embedded web views, and it means a
 // Deezer search result plays the same full song a YouTube Music search would.
 import { TtlCache } from './cache.js';
-import { musicSearch } from './youtube.js';
+import { musicSearch, searchWithYtDlp } from './youtube.js';
 import { canonicalTitle, pureTitle } from './filters.js';
 
 const SEARCH_TTL = 5 * 60 * 1000;
@@ -314,6 +314,20 @@ function scoreCandidate(track, target) {
   return score;
 }
 
+/** Best-scoring candidate from one search, keeping an earlier winner. */
+function pickBest(candidates, target, best = null, bestScore = 0) {
+  for (const candidate of candidates) {
+    const id = candidate?.videoId ?? candidate?.id;
+    if (!id) continue;
+    const score = scoreCandidate(candidate, target);
+    if (score > bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return { best, bestScore };
+}
+
 /**
  * Match an external catalog entry to a playable audio id.
  * The best studio recording with a matching title and artist wins; the resolved
@@ -332,22 +346,42 @@ export async function resolveToPlayable(track) {
   const queries = [`${track.title} ${track.artist}`, track.title].filter(Boolean);
   let best = null;
   let bestScore = 0;
+  let catalogFailed = false;
 
   for (const query of queries) {
-    const candidates = await musicSearch(query, 'song').catch(() => []);
-    for (const candidate of candidates) {
-      const id = candidate?.videoId ?? candidate?.id;
-      if (!id) continue;
-      const score = scoreCandidate(candidate, track);
-      if (score > bestScore) {
-        bestScore = score;
-        best = candidate;
-      }
+    let candidates = [];
+    try {
+      candidates = await musicSearch(query, 'song');
+    } catch {
+      catalogFailed = true;
     }
+    ({ best, bestScore } = pickBest(candidates, track, best, bestScore));
     if (bestScore >= 90) break;
   }
 
-  if (!best || bestScore < 45) return null;
+  // The catalog search is one API. When it is unreachable or rate-limited, the
+  // bundled yt-dlp can still find the recording on regular YouTube.
+  let fallbackFailed = false;
+  if (bestScore < 45) {
+    let fallback = [];
+    try {
+      fallback = await searchWithYtDlp([track.title, track.artist].filter(Boolean).join(' '), 8);
+    } catch {
+      fallbackFailed = true;
+    }
+    ({ best, bestScore } = pickBest(fallback, track, best, bestScore));
+  }
+
+  if (!best || bestScore < 45) {
+    // A miss and an outage look the same to the caller unless we say which one
+    // happened; an outage must not read as "this song does not exist".
+    if (catalogFailed && fallbackFailed) {
+      const error = new Error('The music catalog is unreachable right now');
+      error.code = 'CATALOG_UNAVAILABLE';
+      throw error;
+    }
+    return null;
+  }
 
   const resolved = {
     videoId: String(best.videoId ?? best.id),
@@ -391,7 +425,29 @@ export async function findAlternatives(track, { exclude = null, limit = 5 } = {}
     }
   }
 
+  if (!scored.length) {
+    const fallback = await searchWithYtDlp([track.title, track.artist].filter(Boolean).join(' '), 8).catch(
+      () => [],
+    );
+    for (const candidate of fallback) {
+      const key = String(candidate.videoId ?? candidate.id ?? '');
+      if (!key) continue;
+      if (exclude && key === String(exclude)) continue;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const score = scoreCandidate(candidate, track);
+      if (score < 45) continue;
+      scored.push({ ...candidate, score });
+    }
+  }
+
   return scored.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
+/** Drop a remembered match so a retry asks the catalogs again. */
+export function forgetResolved(track) {
+  if (!track?.source || !track?.id) return;
+  resolveCache.delete(`${track.source}:${track.id}`);
 }
 
 export function clearSourceCaches() {
